@@ -13,12 +13,13 @@ where
 
 import Control.Monad (unless, when)
 import Data.Bifunctor (first)
+import Data.Char (isSpace)
 import Data.Containers.ListUtils (nubOrd)
 import Data.Data (Data, cast, gmapQ)
 import Data.List (sort)
 import Data.Text (Text)
 import Data.Text qualified as T
-import GHC.Hs (GhcPs, HsBindLR (..), HsDecl (..), HsModule (..), LHsDecl, Sig (..))
+import GHC.Hs (FieldOcc (..), GhcPs, GhcRn, HsBindLR (..), HsDecl (..), HsModule (..), LHsDecl, Sig (..))
 import GHC.Parser.Annotation (LocatedN, locA)
 import GHC.Types.Name (Name, isExternalName, nameModule, nameOccName)
 import GHC.Types.Name.Occurrence (occNameString)
@@ -26,6 +27,7 @@ import GHC.Types.Name.Reader (RdrName, rdrNameOcc)
 import GHC.Types.SrcLoc (GenLocated (..), RealSrcSpan, SrcSpan (..))
 import GHC.Unit.Module (moduleName, moduleNameString)
 import GHC.Unit.Module qualified as Ghc (ModuleName)
+import HInsight.Edit (offsetOf)
 import HInsight.Error (InsightError (..), RefactorError (..), SessionError (..))
 import HInsight.Ghc.Convert (convertSpan, fromDomain)
 import HInsight.Graph (ModuleName, mkModuleName)
@@ -87,7 +89,7 @@ moduleShape :: FilePath -> Text -> HsModule GhcPs -> Either InsightError Shape
 moduleShape path src parsed = do
   imports <- traverse (\(L loc _) -> located path (locA loc)) (hsmodImports parsed)
   exports <- traverse (\(L loc ies) -> do sp <- located path (locA loc); pure (sp, not (null ies))) (hsmodExports parsed)
-  closing <- traverse (\(sp, nonEmpty) -> (\p -> ExportClose (p, nonEmpty)) <$> before (spanEnd sp)) exports
+  closing <- traverse (\(sp, nonEmpty) -> (\p -> ExportClose (p, nonEmpty && not (endsWithComma p))) <$> before (spanEnd sp)) exports
   anchor <- case reverse imports of
     lastImport : _ -> Right (AfterImport (spanEnd lastImport))
     [] -> case hsmodName parsed of
@@ -98,6 +100,8 @@ moduleShape path src parsed = do
         AfterModuleHeader <$> first RefactorFailure (headerEnd src from)
   pure (Shape imports anchor closing)
   where
+    endsWithComma :: Position -> Bool
+    endsWithComma p = maybe False (\off -> T.takeEnd 1 (T.dropWhileEnd isSpace (T.take off src)) == ",") (offsetOf src p)
     before :: Position -> Either InsightError Position
     before p = mkPosition (positionLine p) <$> fromDomain path (mkColumn (unColumn (positionColumn p) - 1))
 
@@ -161,8 +165,10 @@ namesIn :: (Data a) => a -> [(RealSrcSpan, Name)]
 namesIn x = here <> concat (gmapQ namesIn x)
   where
     here :: [(RealSrcSpan, Name)]
-    here = case (cast x :: Maybe (LocatedN Name)) of
-      Just (L loc n)
+    here = case (cast x :: Maybe (LocatedN Name), cast x :: Maybe (FieldOcc GhcRn)) of
+      (Just (L loc n), _)
+        | RealSrcSpan rs _ <- locA loc -> [(rs, n)]
+      (_, Just (FieldOcc n (L loc _)))
         | RealSrcSpan rs _ <- locA loc -> [(rs, n)]
       _ -> []
 

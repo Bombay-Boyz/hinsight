@@ -131,6 +131,12 @@ realSpec libDir = do
     (a, b) <- changed "A" "B" plan
     a `shouldBe` "module A (keep, moved) where\n\nimport Data.Char (toUpper)\nimport B (moved)\n\nkeep :: Int -> Int\nkeep = succ\n\nshout :: String -> String\nshout = map toUpper\n"
     b `shouldBe` "module B (other, moved) where\n\nimport Data.List (sort)\nimport Data.List (sortOn)\nimport qualified Data.Map as M\n\nother :: [Int] -> [Int]\nother = sort\n\n-- | Pairs each number with its place in descending order.\nmoved :: [Int] -> M.Map Int Int\nmoved xs = M.fromList (zip (sortOn negate xs) xs)\n"
+  it "refuses a definition that uses a record field of its module, as well as the type" $
+    factsOf libDir "Field" "B" "read1" `shouldReturn` refusal (UsesNamesOfItsModule ["Record", "size"])
+  it "adds the name to an export list that ends in a comma without a second comma" $ do
+    Right plan <- movedBy libDir "A" "Trailing" "moved" []
+    (_, b) <- changed "A" "Trailing" plan
+    b `shouldSatisfy` T.isPrefixOf "module Trailing (other,\n  moved) where\n"
   it "lists the places in other files that GHC says still need a fix" $ do
     Right plan <- movedBy libDir "NoList" "B" "moved" ["Caller"]
     case planNotes plan of

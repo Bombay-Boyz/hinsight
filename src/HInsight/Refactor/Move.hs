@@ -50,7 +50,7 @@ data Anchor
 
 -- | The export list of a module.
 newtype ExportClose = ExportClose
-  { -- | The closing parenthesis, and whether the list holds anything.
+  { -- | The closing parenthesis, and whether a comma must come before a name added there.
     exportClose :: (Position, Bool)
   }
   deriving stock (Eq, Show)
