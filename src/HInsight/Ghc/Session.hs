@@ -113,7 +113,7 @@ import GHC.Utils.Panic (GhcException)
 import HInsight.Analysis (Analysis (..), Insight (..))
 import HInsight.Chain (ChainView, Chains (..), bindingsWithErrors, buildChains, emptyChains)
 import HInsight.Config (LibDir, libDirPath)
-import HInsight.Core (CoreDetail (..), CoreDump (..), CoreRequest (..), MissedWarning (..), Optimisation, buildCore, emptyCore, isCoreMessage, withMissed)
+import HInsight.Core (CoreDetail (..), CoreDump (..), CoreRequest (..), MissedWarning (..), buildCore, emptyCore, isCoreMessage, withMissed)
 import HInsight.Deep (Deep (..))
 import HInsight.Environment (Environment, EnvironmentSource (..), EnvironmentSummary, summarise)
 import HInsight.Error (EnvironmentError, InsightError (..), RefactorError (..), SessionError (..))
@@ -465,24 +465,29 @@ factsPass placement logged file selection = do
       located <- liftIO (targetPath placement path)
       target <- guessTarget located Nothing Nothing
       setTargets [target]
-      prepared <- handleSourceError (pure . Left . broken) (first SessionFailure <$> prepareProject placement logged path)
+      prepared <- handleSourceError (pure . Left . brokenFile) (first SessionFailure <$> prepareProject placement logged path)
       case prepared of
         Left failure -> pure (Left failure)
         Right (_, summary) -> do
           parsed <- parseModule summary
-          checked <- handleSourceError (pure . Left . broken) (Right <$> typecheckModule parsed)
-          pure (checked >>= factsOf parsed)
+          checked <- handleSourceError (pure . Left . brokenFile) (Right <$> typecheckModule parsed)
+          pure (checked >>= extractFactsOf file selection parsed)
   where
     path :: FilePath
     path = sourceFilePath file
-    broken :: SourceError -> InsightError
-    broken = RefactorFailure . FileDoesNotCompile . length . errorsOf
-    factsOf :: ParsedModule -> TypecheckedModule -> Either InsightError ExtractFacts
-    factsOf parsed checked = case tm_renamed_source checked of
-      Nothing -> Left (SessionFailure (GhcThrew path "GHC kept no renamed source"))
-      Just (group, _, _, _, _) -> do
-        declarations <- bindingSpans path (collectBindings (hsmodDecls (unLoc (pm_parsed_source parsed))))
-        selectionFacts file selection declarations group
+
+brokenFile :: SourceError -> InsightError
+brokenFile = RefactorFailure . FileDoesNotCompile . length . errorsOf
+
+extractFactsOf :: SourceFile -> Span -> ParsedModule -> TypecheckedModule -> Either InsightError ExtractFacts
+extractFactsOf file selection parsed checked = case tm_renamed_source checked of
+  Nothing -> Left (SessionFailure (GhcThrew path "GHC kept no renamed source"))
+  Just (group, _, _, _, _) -> do
+    declarations <- bindingSpans path (collectBindings (hsmodDecls (unLoc (pm_parsed_source parsed))))
+    selectionFacts file selection declarations group
+  where
+    path :: FilePath
+    path = sourceFilePath file
 
 -- | What GHC's parsed and renamed programs say about moving a top-level
 -- definition of a file that typechecks into another file, both placed by
@@ -602,16 +607,9 @@ movePass deferring logged moves anchor others texts = do
       pushLogHookM (recordMoves deferring moves)
       flags <- getSessionDynFlags
       void (setSessionDynFlags (deferErrors deferring (gopt_set (wopt_set flags Opt_WarnUnusedImports) Opt_KeepGoing)))
-      -- The anchor's own header says where the source folder is.
-      setImportPath (takeDirectory path)
-      first' <- guessTarget path Nothing Nothing
-      setTargets [first']
-      (_, guess) <- depanalPartial [] False
-      guessed <- targetSummary path (mgModSummaries guess)
-      setImportPath (maybe (takeDirectory path) (sourceRoot path . moduleNameString . ms_mod_name) guessed)
+      rootAtAnchor path
       now <- liftIO getCurrentTime
-      targets <- traverse (moveTarget now texts) watched
-      setTargets targets
+      traverse (moveTarget now texts) watched >>= setTargets
       void (handleSourceError (\e -> printException e >> pure Nothing) (Just <$> (depanal [] False >> load LoadAllTargets)))
       entries <- liftIO (reverse <$> readIORef moves)
       pure $ do
@@ -622,6 +620,17 @@ movePass deferring logged moves anchor others texts = do
     path = sourceFilePath anchor
     watched :: [SourceFile]
     watched = M.keys texts <> filter (`M.notMember` texts) others
+
+-- | Point GHC's import path at the source folder the file's own header
+-- says it is in.
+rootAtAnchor :: FilePath -> Ghc ()
+rootAtAnchor path = do
+  setImportPath (takeDirectory path)
+  first' <- guessTarget path Nothing Nothing
+  setTargets [first']
+  (_, guess) <- depanalPartial [] False
+  guessed <- targetSummary path (mgModSummaries guess)
+  setImportPath (maybe (takeDirectory path) (sourceRoot path . moduleNameString . ms_mod_name) guessed)
 
 -- | The flags with the deferral of errors GHC can defer, when asked for.
 deferErrors :: Bool -> DynFlags -> DynFlags
@@ -745,31 +754,41 @@ checkPass placement logged file contents = do
       target <- guessTarget located Nothing Nothing
       now <- liftIO getCurrentTime
       setTargets [target {targetContents = Just (stringToStringBuffer (T.unpack contents), now)}]
-      prepared <- attempt (prepareProject placement logged path)
+      prepared <- attemptLogged logged (prepareProject placement logged path)
       case prepared of
         Left errors -> pure (Right (Checked errors M.empty))
         Right (Left failure) -> pure (Left (SessionFailure failure))
-        Right (Right (_, summary)) -> do
-          checked <- attempt (parseModule summary >>= typecheckModule)
-          pure $ case checked of
-            Left errors -> Right (Checked errors M.empty)
-            Right typechecked -> Checked [] . M.fromList <$> traverse typeOf (topLevelIds typechecked)
+        Right (Right (_, summary)) -> typecheckedTypes logged path summary
   where
     path :: FilePath
     path = sourceFilePath file
-    attempt :: Ghc a -> Ghc (Either [Text] a)
-    attempt act = handleSourceError (\e -> printException e >> Left . reverse <$> liftIO (readIORef logged)) (Right <$> act)
-    typeOf i = do
-      name <- fromDomain path (mkIdentifier (T.pack (occNameString (nameOccName (idName i)))))
-      shown <- convertText path (renderGhcType (idType i))
-      pure (name, shown)
-    topLevelIds :: TypecheckedModule -> [Id]
-    topLevelIds typechecked = [i | L _ b <- bagToList (tm_typechecked_source typechecked), i <- idsOf b]
-    idsOf :: HsBindLR GhcTc GhcTc -> [Id]
-    idsOf = \case
-      FunBind {fun_id = L _ i} -> [i]
-      XHsBindsLR AbsBinds {abs_exports = es} -> map abe_poly es
-      _ -> []
+
+-- | Run a step, giving the errors GHC logged when it stops on them.
+attemptLogged :: IORef [Text] -> Ghc a -> Ghc (Either [Text] a)
+attemptLogged logged act = handleSourceError (\e -> printException e >> Left . reverse <$> liftIO (readIORef logged)) (Right <$> act)
+
+-- | The type of each top-level binding of a file GHC typechecks.
+typecheckedTypes :: IORef [Text] -> FilePath -> ModSummary -> Ghc (Either InsightError Checked)
+typecheckedTypes logged path summary = do
+  checked <- attemptLogged logged (parseModule summary >>= typecheckModule)
+  pure $ case checked of
+    Left errors -> Right (Checked errors M.empty)
+    Right typechecked -> Checked [] . M.fromList <$> traverse (typeOfId path) (topLevelIds typechecked)
+
+typeOfId :: FilePath -> Id -> Either InsightError (Identifier, TypeText)
+typeOfId path i = do
+  name <- fromDomain path (mkIdentifier (T.pack (occNameString (nameOccName (idName i)))))
+  shown <- convertText path (renderGhcType (idType i))
+  pure (name, shown)
+
+topLevelIds :: TypecheckedModule -> [Id]
+topLevelIds typechecked = [i | L _ b <- bagToList (tm_typechecked_source typechecked), i <- idsOf b]
+
+idsOf :: HsBindLR GhcTc GhcTc -> [Id]
+idsOf = \case
+  FunBind {fun_id = L _ i} -> [i]
+  XHsBindsLR AbsBinds {abs_exports = es} -> map abe_poly es
+  _ -> []
 
 -- | Make the Core of a file and read what GHC logged. Anything GHC writes goes
 -- to a folder made for this call and removed when it ends, however it ends.
@@ -796,41 +815,42 @@ core dir placement request file = do
 -- no STG, so the native backend is used, with no link.
 corePass :: Placement -> CoreRequest -> FilePath -> IORef [Text] -> FilePath -> Ghc (Either InsightError CoreDump)
 corePass placement request folder logged path = do
-  prepared <- prepareDeep placement (coreBuildFlags optimisation folder) logged path
+  prepared <- prepareDeep placement (coreBuildFlags (requestOptimisation request) folder) logged path
   case prepared of
     Left failure -> pure (Left failure)
-    Right (Left blocked) -> pure (Right (blocked' blocked))
+    Right (Left blocked) -> pure (Right (blockedCore request blocked))
     Right (Right located) -> do
-      enabled <- enableFlags dumpFlags
+      enabled <- enableFlags (coreDumpsFor request)
       case enabled of
         Left failure -> pure (Left (EnvironmentFailure failure))
         Right () -> do
           when (requestDetail request == CoreAndStg) useNativeBackend
-          guessTarget located Nothing Nothing >>= setTargets . pure
-          graph <- depanal [] False
-          found <- targetSummary path (mgModSummaries graph)
-          case found of
-            Nothing -> pure (Left (SessionFailure (TargetNotInGraph path)))
-            Just summary -> do
-              checked <- handleSourceError (pure . Left . errorsOf) (Right <$> (parseModule summary >>= typecheckModule))
-              case checked of
-                Left errors -> pure (Right (blocked' (length errors)))
-                Right _ -> case requestDetail request of
-                  CoreOnly -> simplified located
-                  CoreAndStg -> withStg located
-  where
-    optimisation :: Optimisation
-    optimisation = requestOptimisation request
-    dumpFlags :: [String]
-    dumpFlags = case requestDetail request of
-      CoreOnly -> coreDumpFlags
-      CoreAndStg -> []
-    blocked' :: Int -> CoreDump
-    blocked' n = (emptyCore request) {coreBlocked = n}
-    simplified :: FilePath -> Ghc (Either InsightError CoreDump)
-    simplified = coreSimplified request logged path
-    withStg :: FilePath -> Ghc (Either InsightError CoreDump)
-    withStg = coreWithStg request logged path
+          coreTypechecked request logged path located
+
+coreDumpsFor :: CoreRequest -> [String]
+coreDumpsFor request = case requestDetail request of
+  CoreOnly -> coreDumpFlags
+  CoreAndStg -> []
+
+blockedCore :: CoreRequest -> Int -> CoreDump
+blockedCore request n = (emptyCore request) {coreBlocked = n}
+
+-- | Typecheck the file, so a file GHC cannot typecheck is told from a Core
+-- step that failed, then make its Core.
+coreTypechecked :: CoreRequest -> IORef [Text] -> FilePath -> FilePath -> Ghc (Either InsightError CoreDump)
+coreTypechecked request logged path located = do
+  guessTarget located Nothing Nothing >>= setTargets . pure
+  graph <- depanal [] False
+  found <- targetSummary path (mgModSummaries graph)
+  case found of
+    Nothing -> pure (Left (SessionFailure (TargetNotInGraph path)))
+    Just summary -> do
+      checked <- handleSourceError (pure . Left . errorsOf) (Right <$> (parseModule summary >>= typecheckModule))
+      case checked of
+        Left errors -> pure (Right (blockedCore request (length errors)))
+        Right _ -> case requestDetail request of
+          CoreOnly -> coreSimplified request logged path located
+          CoreAndStg -> coreWithStg request logged path located
 
 -- | The Core of the file at the optimisation asked for, without STG.
 coreSimplified :: CoreRequest -> IORef [Text] -> FilePath -> FilePath -> Ghc (Either InsightError CoreDump)
@@ -858,19 +878,23 @@ coreWithStg request logged path located = do
       dependencies <- loadDependencies logged graph summary
       case dependencies of
         Just why -> pure (Left (SessionFailure (CoreFailed path why)))
-        Nothing -> do
-          enabled <- enableFlags stgDumpFlags
-          case enabled of
-            Left failure -> pure (Left (EnvironmentFailure failure))
-            Right () -> do
-              ref <- liftIO (newIORef (emptyCapture defaultRecordLimit))
-              pushLogHookM (captureHook ref isCoreMessage)
-              guessTarget located Nothing Nothing >>= setTargets . pure
-              modifySession (\env -> env {hsc_mod_graph = emptyMG})
-              made <- handleSourceError (pure . Left . errorsOf) (Right <$> load LoadAllTargets)
-              coreGather request logged path ref missed $ case made of
-                Right Succeeded -> True
-                _ -> False
+        Nothing -> stgCompiled request logged path located missed
+
+-- | Compile the file alone, with the STG dumps on, once its dependencies are built.
+stgCompiled :: CoreRequest -> IORef [Text] -> FilePath -> FilePath -> IORef [RawMissed] -> Ghc (Either InsightError CoreDump)
+stgCompiled request logged path located missed = do
+  enabled <- enableFlags stgDumpFlags
+  case enabled of
+    Left failure -> pure (Left (EnvironmentFailure failure))
+    Right () -> do
+      ref <- liftIO (newIORef (emptyCapture defaultRecordLimit))
+      pushLogHookM (captureHook ref isCoreMessage)
+      guessTarget located Nothing Nothing >>= setTargets . pure
+      modifySession (\env -> env {hsc_mod_graph = emptyMG})
+      made <- handleSourceError (pure . Left . errorsOf) (Right <$> load LoadAllTargets)
+      coreGather request logged path ref missed $ case made of
+        Right Succeeded -> True
+        _ -> False
 
 -- | What was captured, as a 'CoreDump' when the compile succeeded.
 coreGather :: CoreRequest -> IORef [Text] -> FilePath -> IORef Capture -> IORef [RawMissed] -> Bool -> Ghc (Either InsightError CoreDump)

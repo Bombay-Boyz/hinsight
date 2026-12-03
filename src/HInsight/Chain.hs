@@ -164,30 +164,26 @@ interpreted r = case recordStep r of
 -- them, directly or through other records, repeated until nothing is added.
 -- The loop cannot run more times than there are records.
 linked :: Span -> [(Located, TraceRecord)] -> [(Located, TraceRecord)]
-linked errorSpan records = [rec | (rec, vs) <- withVariables, atError rec || belongs vs final]
+linked errorSpan records = [rec | (rec, vs) <- withVariables, atError errorSpan rec || sharesAny vs final]
   where
     withVariables :: [((Located, TraceRecord), Set Text)]
     withVariables = [(rec, typeVariables (recordText (snd rec))) | rec <- records]
-
-    atError :: (Located, TraceRecord) -> Bool
-    atError = (== errorSpan) . locatedSpan . fst
-
-    seeds :: Set Text
-    seeds = S.unions [vs | (rec, vs) <- withVariables, atError rec]
-
-    belongs :: Set Text -> Set Text -> Bool
-    belongs vs shared = not (S.disjoint vs shared)
-
     final :: Set Text
-    final = grow (length records) seeds
+    final = growShared errorSpan withVariables (length records) (S.unions [vs | (rec, vs) <- withVariables, atError errorSpan rec])
 
-    grow :: Int -> Set Text -> Set Text
-    grow fuel shared
-      | fuel <= 0 || next == shared = shared
-      | otherwise = grow (fuel - 1) next
-      where
-        next :: Set Text
-        next = S.unions (shared : [vs | (rec, vs) <- withVariables, atError rec || belongs vs shared])
+atError :: Span -> (Located, TraceRecord) -> Bool
+atError errorSpan = (== errorSpan) . locatedSpan . fst
+
+sharesAny :: Set Text -> Set Text -> Bool
+sharesAny vs shared = not (S.disjoint vs shared)
+
+growShared :: Span -> [((Located, TraceRecord), Set Text)] -> Int -> Set Text -> Set Text
+growShared errorSpan withVariables fuel shared
+  | fuel <= 0 || next == shared = shared
+  | otherwise = growShared errorSpan withVariables (fuel - 1) next
+  where
+    next :: Set Text
+    next = S.unions (shared : [vs | (rec, vs) <- withVariables, atError errorSpan rec || sharesAny vs shared])
 
 -- | The type variables in a text GHC printed under @-dppr-debug@, as they read
 -- after cleaning: a name followed by its level, such as @a_ax0[tau:0]@ (a
@@ -214,33 +210,36 @@ typeVariables = S.fromList . variablesIn . cleanType
 -- | Render a chain as plain lines: a heading with the error's position, then
 -- one numbered line per step in the order GHC logged them.
 renderChain :: Chain -> Text
-renderChain c = T.unlines (heading : zipWith line [1 :: Int ..] (chainSteps c) <> omitted)
-  where
-    heading :: Text
-    heading =
-      "what GHC logged before it gave up at "
-        <> renderPosition (spanStart (chainSpan c))
-        <> " ("
-        <> viewName (chainView c)
-        <> "):"
-    line :: Int -> ChainStep -> Text
-    line n s =
-      "  "
-        <> T.pack (show n)
-        <> ". "
-        <> renderPosition (spanStart (chainStepSpan s))
-        <> "  "
-        <> chainStepSummary s
-        <> (if chainStepKindLevel s then "  [kind level]" else "")
-    omitted :: [Text]
-    omitted =
-      [ "  (" <> T.pack (show (chainOmitted c)) <> " records GHC logged here are not interpreted)"
-      | chainOmitted c > 0
-      ]
-    viewName :: ChainView -> Text
-    viewName = \case
-      FollowingVariables -> "the records at that span and those that share a type variable with them"
-      WholeBinding -> "every record in the binding"
+renderChain c = T.unlines (chainHeading c : zipWith stepLine [1 :: Int ..] (chainSteps c) <> omittedLines c)
+
+chainHeading :: Chain -> Text
+chainHeading c =
+  "what GHC logged before it gave up at "
+    <> renderPosition (spanStart (chainSpan c))
+    <> " ("
+    <> viewName (chainView c)
+    <> "):"
+
+stepLine :: Int -> ChainStep -> Text
+stepLine n s =
+  "  "
+    <> T.pack (show n)
+    <> ". "
+    <> renderPosition (spanStart (chainStepSpan s))
+    <> "  "
+    <> chainStepSummary s
+    <> (if chainStepKindLevel s then "  [kind level]" else "")
+
+omittedLines :: Chain -> [Text]
+omittedLines c =
+  [ "  (" <> T.pack (show (chainOmitted c)) <> " records GHC logged here are not interpreted)"
+  | chainOmitted c > 0
+  ]
+
+viewName :: ChainView -> Text
+viewName = \case
+  FollowingVariables -> "the records at that span and those that share a type variable with them"
+  WholeBinding -> "every record in the binding"
 
 -- | Render every chain, then say how many errors have none.
 renderChains :: Chains -> Text

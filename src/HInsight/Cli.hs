@@ -46,38 +46,44 @@ parseCommand args
   | otherwise = case partition ("-" `isPrefixOf`) args of
       (flags, files) -> case traverse readFlag flags of
         Left unknown -> BadUsage ("unknown option " <> T.pack unknown)
-        Right parsed -> case files of
-          [] -> BadUsage "no file was given"
-          [file] -> forFile file parsed
-          _ -> BadUsage ("expected exactly one file but got " <> T.pack (show (length files)))
+        Right parsed -> commandFor files parsed
+
+commandFor :: [FilePath] -> [Flag] -> Command
+commandFor files parsed = case files of
+  [] -> BadUsage "no file was given"
+  [file] -> forFile file parsed
+  _ -> BadUsage ("expected exactly one file but got " <> T.pack (show (length files)))
+
+readFlag :: String -> Either String Flag
+readFlag = \case
+  "--chains" -> Right (ChainsFlag FollowingVariables)
+  "--chains=whole" -> Right (ChainsFlag WholeBinding)
+  "--splices" -> Right SplicesFlag
+  "--core" -> Right (CoreFlag Optimised)
+  "--core=unoptimised" -> Right (CoreFlag Unoptimised)
+  "--stg" -> Right StgFlag
+  other -> Left other
+
+forFile :: FilePath -> [Flag] -> Command
+forFile file parsed
+  | StgFlag `elem` parsed && null levels = BadUsage "--stg goes with --core"
+  | otherwise = case (views, SplicesFlag `elem` parsed, levels) of
+      ([], False, []) -> Analyse file
+      (_ : _, False, []) -> maybe (Analyse file) (`ExplainChains` file) (lastOf views)
+      ([], True, []) -> ExplainSplices file
+      ([], False, _ : _) -> maybe (Analyse file) (\o -> ExplainCore (coreRequestFor parsed o) file) (lastOf levels)
+      _ -> BadUsage "choose one of --chains, --splices and --core"
   where
-    readFlag :: String -> Either String Flag
-    readFlag = \case
-      "--chains" -> Right (ChainsFlag FollowingVariables)
-      "--chains=whole" -> Right (ChainsFlag WholeBinding)
-      "--splices" -> Right SplicesFlag
-      "--core" -> Right (CoreFlag Optimised)
-      "--core=unoptimised" -> Right (CoreFlag Unoptimised)
-      "--stg" -> Right StgFlag
-      other -> Left other
-    forFile :: FilePath -> [Flag] -> Command
-    forFile file parsed
-      | StgFlag `elem` parsed && null levels = BadUsage "--stg goes with --core"
-      | otherwise = case (views, SplicesFlag `elem` parsed, levels) of
-          ([], False, []) -> Analyse file
-          (_ : _, False, []) -> maybe (Analyse file) (`ExplainChains` file) (lastOf views)
-          ([], True, []) -> ExplainSplices file
-          ([], False, _ : _) -> maybe (Analyse file) (\o -> ExplainCore (request o) file) (lastOf levels)
-          _ -> BadUsage "choose one of --chains, --splices and --core"
-      where
-        request :: Optimisation -> CoreRequest
-        request o = if StgFlag `elem` parsed then CoreRequest o CoreAndStg else coreOnly o
-        views :: [ChainView]
-        views = [v | ChainsFlag v <- parsed]
-        levels :: [Optimisation]
-        levels = [o | CoreFlag o <- parsed]
-    lastOf :: [a] -> Maybe a
-    lastOf = listToMaybe . reverse
+    views :: [ChainView]
+    views = [v | ChainsFlag v <- parsed]
+    levels :: [Optimisation]
+    levels = [o | CoreFlag o <- parsed]
+
+coreRequestFor :: [Flag] -> Optimisation -> CoreRequest
+coreRequestFor parsed o = if StgFlag `elem` parsed then CoreRequest o CoreAndStg else coreOnly o
+
+lastOf :: [a] -> Maybe a
+lastOf = listToMaybe . reverse
 
 -- | A flag the demo knows.
 data Flag

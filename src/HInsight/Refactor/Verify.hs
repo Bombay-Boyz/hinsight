@@ -96,14 +96,14 @@ checkedDraft checker src facts name draftSet checked = case checkedErrors checke
 signedPlan :: (Monad m) => Checker m -> Text -> ExtractFacts -> FunctionName -> EditSet -> TypeText -> m (Either InsightError VerifiedPlan)
 signedPlan checker src facts name draftSet t = case extractText src facts name (Just t) of
   Left failure -> pure (Left failure)
-  Right (finalSet, finalText) -> verdict finalSet <$> checkText checker finalText
-  where
-    verdict :: EditSet -> Either InsightError Checked -> Either InsightError VerifiedPlan
-    verdict finalSet = \case
-      Left failure -> Left failure
-      Right checked -> Right $ case checkedErrors checked of
-        [] -> UnsafeVerifiedPlan finalSet []
-        first' : _ -> UnsafeVerifiedPlan draftSet ["GHC rejected the signature it gave " <> unFunctionName name <> ", so none was added: " <> first']
+  Right (finalSet, finalText) -> signedVerdict name draftSet finalSet <$> checkText checker finalText
+
+signedVerdict :: FunctionName -> EditSet -> EditSet -> Either InsightError Checked -> Either InsightError VerifiedPlan
+signedVerdict name draftSet finalSet = \case
+  Left failure -> Left failure
+  Right checked -> Right $ case checkedErrors checked of
+    [] -> UnsafeVerifiedPlan finalSet []
+    first' : _ -> UnsafeVerifiedPlan draftSet ["GHC rejected the signature it gave " <> unFunctionName name <> ", so none was added: " <> first']
 
 -- | One message GHC gave about a file, with where it points.
 data Diagnostic = Diagnostic
@@ -269,25 +269,24 @@ verifyChangeType checker src facts wanted = do
   case baseline of
     Left failure -> pure (Left failure)
     Right before -> case moveErrors before of
-      [] -> case planChangeType facts wanted >>= applied of
-        Left failure -> pure (Left failure)
-        Right (set, texts) -> do
-          after <- checkDeferring checker texts
-          pure $
-            after >>= \checked -> case filter inFile (moveErrors checked) of
-              bad : _ -> Left (RefactorFailure (VerificationFailed (diagnosticText bad)))
-              [] -> Right (UnsafeVerifiedPlan set [placeNote d | d <- moveErrors checked])
+      [] -> either (pure . Left) (deferredVerdict checker (changeFile facts)) (planChangeType facts wanted >>= appliedTo original)
       errors -> pure (Left (RefactorFailure (FileDoesNotCompile (length errors))))
   where
-    file :: SourceFile
-    file = changeFile facts
     original :: Map SourceFile Text
-    original = M.singleton file src
-    inFile :: Diagnostic -> Bool
-    inFile d = diagnosticFile d == file
-    applied :: EditSet -> Either InsightError (EditSet, Map SourceFile Text)
-    applied set = case applyEditSet (`M.lookup` original) set of
-      Left _ -> Left (RefactorFailure SelectionNotInText)
-      Right changed -> Right (set, M.union changed original)
-    placeNote :: Diagnostic -> Text
-    placeNote d = "GHC reports a place still to fix: " <> place d <> diagnosticText d
+    original = M.singleton (changeFile facts) src
+
+appliedTo :: Map SourceFile Text -> EditSet -> Either InsightError (EditSet, Map SourceFile Text)
+appliedTo original set = case applyEditSet (`M.lookup` original) set of
+  Left _ -> Left (RefactorFailure SelectionNotInText)
+  Right changed -> Right (set, M.union changed original)
+
+deferredVerdict :: (Monad m) => ChangeChecker m -> SourceFile -> (EditSet, Map SourceFile Text) -> m (Either InsightError VerifiedPlan)
+deferredVerdict checker file (set, texts) = do
+  after <- checkDeferring checker texts
+  pure $
+    after >>= \checked -> case filter ((== file) . diagnosticFile) (moveErrors checked) of
+      bad : _ -> Left (RefactorFailure (VerificationFailed (diagnosticText bad)))
+      [] -> Right (UnsafeVerifiedPlan set [placeNote d | d <- moveErrors checked])
+
+placeNote :: Diagnostic -> Text
+placeNote d = "GHC reports a place still to fix: " <> place d <> diagnosticText d

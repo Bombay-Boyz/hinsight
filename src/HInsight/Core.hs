@@ -209,46 +209,60 @@ withMissed ws d = d {coreMissed = filter missedInFile ws, coreMissedElsewhere = 
 -- | The dump as plain text: what was asked, the rules by how often each fired,
 -- then each section as GHC printed it.
 renderCore :: CoreDump -> Text
-renderCore d = T.unlines (heading : blocked <> unread <> noStg <> missed <> rules <> concatMap sectionLines (coreSections d))
-  where
-    heading :: Text
-    heading =
-      "what GHC logged for the Core of this file ("
-        <> modeName (requestOptimisation (coreRequest d))
-        <> (if wantsStg then ", with STG" else "")
-        <> "): "
-        <> count (length (coreSections d)) "section"
-        <> ", "
-        <> count (length (coreRules d)) "rule firing"
-    wantsStg :: Bool
-    wantsStg = requestDetail (coreRequest d) == CoreAndStg
-    noStg :: [Text]
-    noStg = ["  no STG: GHC logged none" | wantsStg, coreBlocked d == 0, FinalStg `notElem` map sectionKind (coreSections d)]
-    missed :: [Text]
-    missed
-      | null (coreMissed d) && coreMissedElsewhere d == 0 = []
-      | otherwise =
-          ("  missed specialisations: " <> T.pack (show (length (coreMissed d))) <> " in this file, " <> T.pack (show (coreMissedElsewhere d)) <> " in modules it imports")
-            : map missedLine (coreMissed d)
-    missedLine :: MissedWarning -> Text
-    missedLine w = "    [" <> flagName (missedKind w) <> "] " <> T.unwords (T.words (missedMessage w))
-    flagName :: MissedKind -> Text
-    flagName = \case
-      MissedSpecialisation -> "-Wmissed-specialisations"
-      MissedSpecialisationAll -> "-Wall-missed-specialisations"
-    modeName :: Optimisation -> Text
-    modeName = \case
-      Optimised -> "optimised"
-      Unoptimised -> "unoptimised"
-    count :: Int -> Text -> Text
-    count n word = T.pack (show n) <> " " <> word <> (if n == 1 then "" else "s")
-    blocked :: [Text]
-    blocked = ["  " <> T.pack (show (coreBlocked d)) <> " error(s) stopped GHC before it made any Core" | coreBlocked d > 0]
-    unread :: [Text]
-    unread = ["  " <> T.pack (show (coreUnread d)) <> " message(s) could not be read" | coreUnread d > 0]
-    rules :: [Text]
-    rules = map ruleLine (sortOn (\(r, n) -> (Down n, r)) (M.toList (M.fromListWith (+) [(r, 1 :: Int) | r <- coreRules d])))
-    ruleLine :: (RuleFiring, Int) -> Text
-    ruleLine (r, n) = "  " <> T.pack (show n) <> " x " <> ruleName r <> " (" <> ruleModule r <> ")"
-    sectionLines :: CoreSection -> [Text]
-    sectionLines s = "" : ("==================== " <> sectionName s <> " ====================") : T.lines (sectionBody s)
+renderCore d =
+  T.unlines
+    (coreHeading d : coreBlockedLines d <> coreUnreadLines d <> coreNoStgLines d <> coreMissedLines d <> coreRuleLines d <> concatMap sectionLines (coreSections d))
+
+wantsStg :: CoreDump -> Bool
+wantsStg d = requestDetail (coreRequest d) == CoreAndStg
+
+coreHeading :: CoreDump -> Text
+coreHeading d =
+  "what GHC logged for the Core of this file ("
+    <> modeName (requestOptimisation (coreRequest d))
+    <> (if wantsStg d then ", with STG" else "")
+    <> "): "
+    <> countOf (length (coreSections d)) "section"
+    <> ", "
+    <> countOf (length (coreRules d)) "rule firing"
+
+modeName :: Optimisation -> Text
+modeName = \case
+  Optimised -> "optimised"
+  Unoptimised -> "unoptimised"
+
+countOf :: Int -> Text -> Text
+countOf n word = T.pack (show n) <> " " <> word <> (if n == 1 then "" else "s")
+
+coreNoStgLines :: CoreDump -> [Text]
+coreNoStgLines d = ["  no STG: GHC logged none" | wantsStg d, coreBlocked d == 0, FinalStg `notElem` map sectionKind (coreSections d)]
+
+coreBlockedLines :: CoreDump -> [Text]
+coreBlockedLines d = ["  " <> T.pack (show (coreBlocked d)) <> " error(s) stopped GHC before it made any Core" | coreBlocked d > 0]
+
+coreUnreadLines :: CoreDump -> [Text]
+coreUnreadLines d = ["  " <> T.pack (show (coreUnread d)) <> " message(s) could not be read" | coreUnread d > 0]
+
+coreMissedLines :: CoreDump -> [Text]
+coreMissedLines d
+  | null (coreMissed d) && coreMissedElsewhere d == 0 = []
+  | otherwise =
+      ("  missed specialisations: " <> T.pack (show (length (coreMissed d))) <> " in this file, " <> T.pack (show (coreMissedElsewhere d)) <> " in modules it imports")
+        : map missedLine (coreMissed d)
+
+missedLine :: MissedWarning -> Text
+missedLine w = "    [" <> flagName (missedKind w) <> "] " <> T.unwords (T.words (missedMessage w))
+
+flagName :: MissedKind -> Text
+flagName = \case
+  MissedSpecialisation -> "-Wmissed-specialisations"
+  MissedSpecialisationAll -> "-Wall-missed-specialisations"
+
+coreRuleLines :: CoreDump -> [Text]
+coreRuleLines d = map ruleLine (sortOn (\(r, n) -> (Down n, r)) (M.toList (M.fromListWith (+) [(r, 1 :: Int) | r <- coreRules d])))
+
+ruleLine :: (RuleFiring, Int) -> Text
+ruleLine (r, n) = "  " <> T.pack (show n) <> " x " <> ruleName r <> " (" <> ruleModule r <> ")"
+
+sectionLines :: CoreSection -> [Text]
+sectionLines s = "" : ("==================== " <> sectionName s <> " ====================") : T.lines (sectionBody s)
