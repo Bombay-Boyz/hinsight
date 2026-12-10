@@ -4,8 +4,9 @@
 #   sh scripts/spike-link.sh 2>&1 | tee spike-link.out
 #
 # Builds a minimal program that links the ghc library, parses dynamic flags and
-# typechecks one module, in three ways (dynamic, statically linked Haskell
-# libraries, fully static), and records for each: whether it links, whether it
+# typechecks one module, in five ways (dynamic, statically linked Haskell
+# libraries, fully static, and two that link GMP statically but stay dynamic),
+# and records for each: whether it links, whether it
 # runs, its size, how long a cold run takes, and what it needs at runtime.
 # Then each binary typechecks a module with a Template Haskell splice, which
 # makes GHC load code at run time (the splice pass of hinsight does this), and
@@ -72,6 +73,7 @@ attempt() {
     return
   fi
   echo "size: $(wc -c <"bin-$label") bytes"
+  if ldd "bin-$label" 2>&1 | grep -q 'libgmp'; then echo "needs libgmp at runtime: yes"; else echo "needs libgmp at runtime: no"; fi
   if ldd "bin-$label" >"ldd-$label.txt" 2>&1; then
     echo "needs at runtime (ldd):"; sed 's/^/    /' "ldd-$label.txt"
   else
@@ -99,6 +101,16 @@ attempt dynamic
 attempt static-haskell -static
 attempt fully-static -static -optl-static -optl-pthread
 
+GMPA=$(find /usr/lib /usr/lib64 /usr/local/lib -name libgmp.a 2>/dev/null | head -n 1)
+if [ -n "$GMPA" ]; then
+  attempt gmp-archive -optl-Wl,--export-dynamic -optl-Wl,--as-needed "-optl$GMPA"
+  attempt gmp-static-flag -optl-Wl,--export-dynamic -optl-Wl,--as-needed -optl-Wl,-Bstatic -optl-lgmp -optl-Wl,-Bdynamic
+else
+  echo
+  echo "=== gmp-archive, gmp-static-flag"
+  echo "skipped: no libgmp.a on this system"
+fi
+
 echo
 echo "=== musl"
 if command -v musl-gcc >/dev/null 2>&1; then
@@ -114,6 +126,6 @@ fi
 
 echo
 echo "=== a clean run reading only the compiler's own library folder"
-echo "the program is given the folder as an argument and reads its .hi files:"
+echo "the program is given the folder as an argument; its first entries:"
 ls "$LIBDIR" | head -n 5
 echo "done"
