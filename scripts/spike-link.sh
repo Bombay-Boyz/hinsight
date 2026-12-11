@@ -4,8 +4,10 @@
 #   sh scripts/spike-link.sh 2>&1 | tee spike-link.out
 #
 # Builds a minimal program that links the ghc library, parses dynamic flags and
-# typechecks one module, in five ways (dynamic, statically linked Haskell
-# libraries, fully static, and two that link GMP statically but stay dynamic),
+# typechecks one module, in seven ways (dynamic, statically linked Haskell
+# libraries, fully static, two that pass GMP's archive to the linker, and two
+# that hide the shared GMP so the linker can only use the archive; the last
+# two run only inside an Alpine container),
 # and records for each: whether it links, whether it
 # runs, its size, how long a cold run takes, and what it needs at runtime.
 # Then each binary typechecks a module with a Template Haskell splice, which
@@ -109,6 +111,18 @@ else
   echo
   echo "=== gmp-archive, gmp-static-flag"
   echo "skipped: no libgmp.a on this system"
+fi
+
+GMPSO=$(find /usr/lib /usr/lib64 /usr/local/lib -name libgmp.so 2>/dev/null | head -n 1)
+if [ -f /etc/alpine-release ] && [ -n "$GMPA" ] && [ -n "$GMPSO" ]; then
+  mv "$GMPSO" "$GMPSO.hidden"
+  attempt gmp-hidden-export -optl-Wl,--export-dynamic
+  attempt gmp-hidden-plain
+  mv "$GMPSO.hidden" "$GMPSO"
+else
+  echo
+  echo "=== gmp-hidden-export, gmp-hidden-plain"
+  echo "skipped: these run only in an Alpine container that has both libgmp.a and libgmp.so"
 fi
 
 echo
