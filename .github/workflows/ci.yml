@@ -101,10 +101,10 @@ jobs:
           echo "$HOME/tools" >> "$GITHUB_PATH"
 
       - name: HLint (bans from the engineering standard are errors)
-        run: hlint src test bench app toolchain hinsight-tadka hinsight-cabal
+        run: hlint src test bench app examples toolchain hinsight-tadka hinsight-cabal
 
       - name: "Ormolu (fixtures excluded because their line numbers are asserted)"
-        run: ormolu --mode check $(find src test bench app toolchain hinsight-tadka hinsight-cabal -name '*.hs' -not -path 'test/fixtures/*')
+        run: ormolu --mode check $(find src test bench app examples toolchain hinsight-tadka hinsight-cabal -name '*.hs' -not -path 'test/fixtures/*')
 
   independence:
     name: package independence

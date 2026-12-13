@@ -71,6 +71,21 @@ realSpec libDir = do
     usesOf "shared" `shouldBe` [Just 3]
     usesOf "unused" `shouldBe` [Just 0]
     usesOf "Nothing" `shouldBe` [Just 2]
+  it "counts a name only where the source writes it, not where GHC adds it for a do block" $ do
+    dir <- ok (mkLibDir libDir)
+    file <- ok (mkSourceFile "test/fixtures/uses/UsesDo.hs")
+    a <- analyseFile (ghcInsight dir) file >>= either (fail . show) pure
+    let usesOf name = [fmap unUseCount (fitUses f) | h <- analysisHoles a, f <- holeFits h, unIdentifier (fitName f) == name]
+    usesOf ">>=" `shouldBe` [Just 0]
+    usesOf "return" `shouldBe` [Just 1]
+  it "counts constructors, record selectors and operators the source writes" $ do
+    dir <- ok (mkLibDir libDir)
+    file <- ok (mkSourceFile "test/fixtures/uses/UsesMisc.hs")
+    a <- analyseFile (ghcInsight dir) file >>= either (fail . show) pure
+    let usesOf name = [fmap unUseCount (fitUses f) | h <- analysisHoles a, f <- holeFits h, unIdentifier (fitName f) == name]
+    usesOf "P" `shouldBe` [Just 2]
+    usesOf "px" `shouldBe` [Just 1]
+    usesOf "+" `shouldBe` [Just 2]
   it "reads the alias of a fit imported only qualified" $ do
     dir <- ok (mkLibDir libDir)
     file <- ok (mkSourceFile "test/fixtures/accept/Accept.hs")

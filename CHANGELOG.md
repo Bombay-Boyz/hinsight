@@ -1,0 +1,42 @@
+# Changelog
+
+This project follows the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
+Until 1.0 the first two numbers are the major version: a change to an exported
+signature raises the second.
+
+## Unreleased
+
+### Changed
+
+- The use count of a hole fit now counts the places the source writes a name,
+  read from the renamed program. A name GHC adds itself, such as the `>>=` of a
+  `do` block, is no longer counted. Before, such a name was counted with the
+  written ones, and the documentation said so.
+- Moving a definition is refused when it uses a record field of its own module,
+  as it already was for any other name of that module.
+- Adding a name to a target module's export list that ends in a comma no longer
+  writes two commas.
+- The long functions of the Core, command-line, chain, verification and session
+  modules are split into small ones; the output of every fixture and mode is
+  unchanged.
+- The package description, the README status and decision 23 describe what the
+  library does and what was measured on musl.
+
+### Added
+
+- Tutorials (`docs/tutorial`) and the programs they use (`examples/`), built
+  with everything else.
+- `issues.md`: the open engineering items, each with evidence and the fix
+  proposed.
+- `SECURITY.md`, `CONTRIBUTING.md` and this file.
+
+### Removed
+
+- A stray file, `spike-musl.out`, that had been committed by mistake.
+
+## 0.1.0.0
+
+Not released. The library in this repository before the changelog began: type
+mismatches, typed holes with ranked fits, the module graph, type flow, the trace,
+splice and Core passes, and verified refactoring plans (extract, move, change
+type); the Tadka and cabal packages. See `README.md` and `docs/decisions.md`.

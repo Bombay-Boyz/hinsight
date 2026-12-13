@@ -90,8 +90,19 @@ Early. Read this before relying on it.
   subexpression. Moving a definition that uses a name from its own module is
   refused, since it would need an import cycle. No refactoring is wired into the
   demo program; they are library calls.
-- A single static binary that links the `ghc` library works with glibc
-  (`docs/decisions.md`, item 23); a musl build was not tested.
+- A program that links the `ghc` library can be a single static binary on
+  glibc, and on musl a dynamically linked build works; a fully static musl
+  build cannot run Template Haskell splices (`docs/decisions.md`, item 23).
+- Analysing a file that uses Template Haskell runs its splices, which can run
+  any code the project's author wrote. Analyse only code you would be willing to
+  build. No analysis has a time limit, so a splice that never returns never
+  returns (`SECURITY.md`).
+- The typecheck-only analysis can run on several threads at once. The passes
+  that load compiled code (`splicesFor`, and `coreOf` with STG) must not run at
+  the same time as one another in one process: GHC's loader is shared by the
+  whole process, and two at once can stop it. Run them one at a time
+  (`docs/tutorial/05-embedding.md`).
+- Known open items, each with the fix proposed, are in `issues.md`.
 - The trace, splice and Core passes are checked against GHC 9.10.3 by tests that
   run it. Open items of the explanation phase are listed in
   `docs/phase-explanation.md`, section 5, "Owed after the phase".
@@ -157,32 +168,33 @@ it with `cabal run hinsight-cabal-demo -- src/HInsight/Environment.hs`. See
 `docs/phase-environment.md`, steps 3 and 4, and `docs/decisions.md`, items 13
 and 15.
 
+## Learn it
+
+The tutorials teach it by doing, each with a program in `examples/` that is
+built with everything else, so it cannot drift from the library:
+
+1. [Your first analysis](docs/tutorial/01-first-analysis.md): run the demo, read
+   a type mismatch, then do the same from a program.
+2. [Typed holes](docs/tutorial/02-typed-holes.md): read the ranked fits and put
+   one in the hole, in memory.
+3. [What GHC logged](docs/tutorial/03-what-ghc-logged.md): chains, splices and
+   Core.
+4. [Refactoring with a verified plan](docs/tutorial/04-refactoring.md): move a
+   definition, read the notes, apply the edits yourself.
+5. [Embedding hinsight](docs/tutorial/05-embedding.md): the handles, testing
+   without GHC, a project's own flags, threads and trust.
+
 ## Use
 
-```haskell
-import HInsight
-import HInsight.Ghc.Session (ghcInsight)
+The shortest program that analyses a file is `examples/FirstAnalysis.hs`:
 
-main :: IO ()
-main = do
-  let Right libDir = mkLibDir "/path/from/ghc-9.10.3 --print-libdir"
-      Right file = mkSourceFile "Example.hs"
-  result <- analyseFile (ghcInsight libDir) file
-  either (putStrLn . show . renderError) print result
+```sh
+cabal run example-first-analysis -- test/fixtures/TypeMismatch.hs
 ```
 
-The paths are arguments: the library never searches for tools.
-
-A refactoring, with the files to check besides the changed one:
-
-```haskell
-import HInsight
-import HInsight.Ghc.Session (ghcRefactor)
-
--- 'Right' is a plan GHC accepted; planEdits and planNotes read it.
-retype libDir file name wanted others =
-  changeType (ghcRefactor libDir) file name wanted others
-```
+The library takes the path of GHC's library folder as an argument and never
+searches for tools. `HInsight.Toolchain.findGhcLibDir` is the one rule for
+finding it that the demo, the tests and the examples share.
 
 ## Layout
 
@@ -211,6 +223,7 @@ retype libDir file name wanted others =
 | `HInsight.Error` | every failure, in one place |
 | `HInsight.Ghc.*` | the GHC-facing edge: session, message and hole conversion |
 | `HInsight.Toolchain` | finds GHC 9.10.3's library directory (public sub-library `hinsight-toolchain`) |
+| `examples/` | the programs of the tutorials, built with everything else |
 
 Dependencies point inward: `HInsight.Ghc.*` imports the domain modules, never
 the reverse.

@@ -205,9 +205,12 @@ fixed lexicographic order over facts the result also shows. It stays forbidden
 when the key mixes facts with weights, learns from the user, or hides a fact. A
 count that hinsight makes itself is allowed only when it is exact, is shown, and
 is labelled as hinsight's, never as GHC's statement: the use count of a hole fit
-is the number of occurrences of the name in the expressions of the analysed
-file's typechecked source (variables, constructors and record selectors), and
-the report says "counted by hinsight". Names are told apart by module and
+is the number of places the analysed file's source writes the name in an
+expression, counted in the renamed program (variables, constructors and record
+selectors; the field names of a record construction or update are not counted).
+The renamer gives a written name its source place and a name GHC adds itself,
+such as the bind of a `do` block, none, so GHC's additions are not counted. The
+report says "counted by hinsight". Names are told apart by module and
 occurrence, so a local `lookup` and an imported one are separate; only
 module-level names are counted, a local name has no count. The count reaches the
 order only as the last tie-breaker.
@@ -294,15 +297,29 @@ module is refused with the names, since the move would need an import cycle.
 Modules beyond the two are listed by the caller; what GHC reports in them is in
 the notes. Text moved into a file takes that file's line ending.
 
-## 23. One static binary is possible; no helper process yet
+## 23. One static binary is possible, but not one that runs Template Haskell
 
 A program that links the `ghc` library, parses flags and typechecks a module
 links and runs as a dynamic, a static-Haskell and a fully static binary on glibc
 (76 to 78 MB, 79 to 98 ms cold start and typecheck), and a Template Haskell splice
-typechecks from each. Not tested: a musl toolchain and a plugin loaded from the
-static binary. The program still reads the compiler's library folder at run time.
-The helper-process design (protocol, server and client packages) is therefore not
-built. `scripts/spike-link.sh` repeats the test.
+typechecks from each. The program still reads the compiler's library folder at
+run time. `scripts/spike-link.sh` repeats the test.
+
+On musl (Alpine 3.20, GHC 9.10.3 from the Alpine bindist, run by the manual
+workflow `musl-spike.yml`) the dynamic and static-Haskell builds link, typecheck
+and run a splice, and need `libgmp` and the musl loader at run time. The fully
+static build links and typechecks but cannot run a splice: "Dynamic loading not
+supported". A splice needs GHC to load code into its own process, and a fully
+static program cannot. Linking GMP's archive and exporting the program's symbols
+(`-optl-Wl,--export-dynamic`), with the shared GMP hidden from the linker, gives
+a dynamically linked build that needs only the system's musl and still runs a
+splice (about 148 MB). Without the export a splice fails to find GMP's symbols.
+This was measured on the test program, not on the full library.
+
+Decision: a build that must run Template Haskell stays dynamically linked. The
+helper-process design (protocol, server and client packages), which would let a
+static program run splices elsewhere, is not built; GHC's own external
+interpreter is the first thing to try if a static binary is wanted.
 
 ## Checks that run on every push
 

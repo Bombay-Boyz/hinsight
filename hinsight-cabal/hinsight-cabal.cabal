@@ -11,8 +11,16 @@ license-file:       LICENSE
 author:             Bombay-Boyz
 maintainer:         Bombay-Boyz <https://github.com/Bombay-Boyz>
 category:           Development, Language
+homepage:           https://github.com/Bombay-Boyz/hinsight
+bug-reports:        https://github.com/Bombay-Boyz/hinsight/issues
 build-type:         Simple
 tested-with:        GHC ==9.10.3
+extra-doc-files:    README.md
+
+source-repository head
+  type:     git
+  location: https://github.com/Bombay-Boyz/hinsight
+  subdir:   hinsight-cabal
 
 flag werror
   description: Treat warnings as errors (development and CI; off for consumers, so new GHCs cannot break them)

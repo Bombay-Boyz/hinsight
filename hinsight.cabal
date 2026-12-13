@@ -1,21 +1,38 @@
 cabal-version:      3.0
 name:               hinsight
 version:            0.1.0.0
-synopsis:           Explain GHC type mismatches and typed holes as plain data
+synopsis:           What GHC says about a Haskell file, as plain data: type mismatches, typed holes, Core and verified refactorings
 description:
   Answers questions about Haskell code that need GHC's own data: why a type
-  mismatch happened, and which candidates fit a typed hole. Results are typed
-  values and the effects sit behind a record of functions, so the library draws
-  nothing and can be used and tested on its own.
+  mismatch happened, which candidates fit a typed hole, what a splice became,
+  what the simplifier did, and how a refactoring would change the code. Every
+  finding is what GHC or an existing tool says, never an inference of its own;
+  a count that hinsight makes itself is labelled. A refactoring is returned as
+  a plan, only after GHC has compiled the result. Results are typed values and
+  the effects sit behind records of functions, so the library draws nothing and
+  can be used and tested on its own. Supports GHC 9.10.3 only.
 license:            MIT
 license-file:       LICENSE
 author:             Bombay-Boyz
 maintainer:         Bombay-Boyz <https://github.com/Bombay-Boyz>
 category:           Development, Language
+homepage:           https://github.com/Bombay-Boyz/hinsight
+bug-reports:        https://github.com/Bombay-Boyz/hinsight/issues
 build-type:         Simple
 tested-with:        GHC ==9.10.3
-extra-doc-files:    README.md
+extra-doc-files:
+  CHANGELOG.md
+  CONTRIBUTING.md
+  README.md
+  SECURITY.md
+  docs/*.md
+  docs/tutorial/*.md
+  issues.md
 extra-source-files: test/fixtures/**/*.hs
+
+source-repository head
+  type:     git
+  location: https://github.com/Bombay-Boyz/hinsight
 
 flag werror
   description: Treat warnings as errors (development and CI; off for consumers, so new GHCs cannot break them)
@@ -114,6 +131,58 @@ executable hinsight-demo
   ghc-options:      -hiedir=.hie/demo
   hs-source-dirs:   app
   main-is:          Main.hs
+  build-depends:
+    , base
+    , hinsight
+    , hinsight-toolchain
+    , text
+
+-- The programs of the tutorials (docs/tutorial). They are built with everything
+-- else, so a tutorial cannot drift from the library it teaches.
+executable example-first-analysis
+  import:           warnings
+  ghc-options:      -hiedir=.hie/example-first-analysis
+  hs-source-dirs:   examples
+  main-is:          FirstAnalysis.hs
+  other-modules:    Example.Setup
+  build-depends:
+    , base
+    , hinsight
+    , hinsight-toolchain
+    , text
+
+executable example-accept-fit
+  import:           warnings
+  ghc-options:      -hiedir=.hie/example-accept-fit
+  hs-source-dirs:   examples
+  main-is:          AcceptFit.hs
+  other-modules:    Example.Setup
+  build-depends:
+    , base
+    , containers
+    , hinsight
+    , hinsight-toolchain
+    , text
+
+executable example-refactor
+  import:           warnings
+  ghc-options:      -hiedir=.hie/example-refactor
+  hs-source-dirs:   examples
+  main-is:          Refactor.hs
+  other-modules:    Example.Setup
+  build-depends:
+    , base
+    , containers
+    , hinsight
+    , hinsight-toolchain
+    , text
+
+executable example-stand-in
+  import:           warnings
+  ghc-options:      -hiedir=.hie/example-stand-in
+  hs-source-dirs:   examples
+  main-is:          StandIn.hs
+  other-modules:    Example.Setup
   build-depends:
     , base
     , hinsight

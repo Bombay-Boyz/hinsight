@@ -415,7 +415,7 @@ deferredPipelines sink path = do
         parsed <- parseModule summary
         typechecked <- typecheckModule parsed
         let source = tm_typechecked_source typechecked
-            uses = countUses source
+            uses = countUses (tm_renamed_source typechecked)
         _ <- liftIO (evaluate (sum (M.elems uses)))
         pure (Just (collect source, uses))
   liftIO (writeIORef sink (maybe seen (\(_, uses) -> map (withUses uses) seen) found))

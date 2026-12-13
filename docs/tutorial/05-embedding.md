@@ -1,0 +1,109 @@
+# 5. Embedding hinsight
+
+For someone building a tool on top: an editor, a language server, a command-line
+program, a test. What you depend on, how to test without GHC, how to give it a
+project's own flags, and what to avoid doing at once.
+
+## What you depend on
+
+Three handles, each a record of functions over an effect `m`:
+
+| Handle | Fields | GHC-backed value |
+|---|---|---|
+| `Insight m` | `analyseFile` | `ghcInsight libDir :: Insight IO` |
+| `Deep m` | `chainsFor`, `splicesFor`, `coreOf` | `ghcDeep libDir :: Deep IO` |
+| `Refactor m` | `extractFunction`, `moveDefinition`, `changeType` | `ghcRefactor libDir :: Refactor IO` |
+
+Your code takes the handle as an argument. It does not import GHC.
+
+```haskell
+problems :: (Monad m) => Insight m -> SourceFile -> m (Either InsightError Int)
+```
+
+The GHC-backed values live in `HInsight.Ghc.Session`. The `ghc` library is a
+dependency of the package either way; what the handle gives you is a seam.
+
+## Test without GHC
+
+`examples/StandIn.hs` does it:
+
+```haskell
+canned :: Insight Identity
+canned = Insight {analyseFile = \_ -> Identity (Right emptyAnalysis {analysisUnexplained = 2})}
+```
+
+```sh
+cabal run example-stand-in
+```
+
+`problems` runs over `Identity` with no compiler, in microseconds. Because
+`Analysis` is plain data with a closed set of fields, a stand-in can return any
+analysis a test needs, and adding a kind of finding to the library is a compile
+error at every place that builds one.
+
+## Errors are values
+
+Every function returns `Either InsightError _`, and the set of errors is closed
+(`HInsight.Error`). The families:
+
+- `SessionFailure`: the machine, not your code: GHC's library folder or the file is
+  missing, GHC threw. The message names the path.
+- `EnvironmentFailure`: the project's flags were not usable (below).
+- `RefactorFailure`: a refactoring was refused, with the reason, or GHC's own
+  message when GHC rejected the result.
+- `DomainFailure`: a value you built was invalid (an empty path, a line below 1).
+- `ExtractionFailure` and `TraceFailure`: GHC gave data hinsight cannot map onto a
+  value, or a trace it cannot use. Each says what it could not read.
+
+`renderError` turns any of them into a sentence. Do not parse that text; match on
+the constructor.
+
+## A project's own flags
+
+By default a file is analysed with the source folder worked out from its module
+header, and imports from packages must be installed. To analyse a file in the
+environment cabal builds it in (its extensions, flags and packages), use the
+`hinsight-cabal` package: it asks cabal, through hie-bios, how the file's
+component is compiled and returns an `Environment` for `ghcInsightIn`. The report
+says which flags were left out of the session and why. See
+`docs/phase-environment.md`.
+
+## Drawing the findings
+
+hinsight itself draws nothing: `renderAnalysis` and the `render...` functions are
+plain text. `hinsight-tadka` turns an analysis into Tadka diagnostics, which can
+be drawn as annotated source, read aloud by a screen reader or emitted as JSON
+(`hinsight-tadka/README.md`).
+
+## What not to do at once
+
+Each analysis starts a fresh GHC session, so a call is correct and not fast. Two
+things follow.
+
+**Threads.** `analyseFile` runs in its own session and can run on several threads:
+twelve at once gave the same output as twelve in a row. The passes that load
+compiled code into the process (`splicesFor`, and `coreOf` with STG) must not run
+at the same time as one another: GHC's loader is shared by the whole process, and
+two at once stopped the process with
+
+```
+GHC runtime linker: fatal error: I found a duplicate definition for symbol
+   Lib_zdtrModule_closure
+```
+
+That is not an exception you can catch. Run these passes one at a time, for
+example behind an `MVar` of your own. `issues.md` (I-01) proposes making the
+library do it.
+
+**Trust and time.** Typechecking runs Template Haskell. A file can run code when
+it is analysed, and nothing stops a splice that never returns. See
+`SECURITY.md`. If you need a time limit, run the analysis in a process you can
+stop.
+
+## What is stable
+
+The facade `HInsight` is the intended public API. Some things you need are not
+yet in it (`ghcInsight` and its siblings, `mkTypeText`, `renderDomainError`);
+`issues.md` (I-03) lists them. Until they are, your imports will name
+`HInsight.Ghc.Session`, `HInsight.TypeText` and `HInsight.Error`, as the programs in
+`examples/` do, and a change there is not yet a version bump.
