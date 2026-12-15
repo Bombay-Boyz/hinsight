@@ -1,6 +1,8 @@
 # Weeder reports top-level code that nothing reaches (Standard 1.11).
 # Roots are the places reachability starts from. The test suite's main is a
 # root, so anything the tests or the library itself use counts as reachable.
-roots = ["^Main\\.main$"]
+# Example.Setup is compiled into each tutorial program and each uses only part
+# of it, so its exports are roots rather than dead code.
+roots = ["^Main\\.main$", "^Example\\.Setup\\."]
 type-class-roots = true
 unused-types = true
