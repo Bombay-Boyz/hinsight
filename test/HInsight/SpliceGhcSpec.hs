@@ -6,7 +6,9 @@
 -- otherwise ask @ghc-9.10.3@. If neither works they are reported as pending.
 module HInsight.SpliceGhcSpec (spec) where
 
-import Control.Exception (finally)
+import Control.Concurrent (forkIO)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Exception (SomeException, finally, try)
 import Data.Text (Text)
 import HInsight
 import HInsight.Environment (mkComponentName, mkEnvironment, mkGhcFlag, mkProjectRoot, pinnedGhcVersion)
@@ -17,6 +19,9 @@ import System.Directory (canonicalizePath, createDirectoryIfMissing, getTemporar
 import System.FilePath ((</>))
 import System.Process (getCurrentPid)
 import Test.Hspec
+
+attempt :: IO a -> IO (Either String a)
+attempt act = either (\e -> Left (show (e :: SomeException))) Right <$> try act
 
 splicesOfPath :: FilePath -> FilePath -> IO Splices
 splicesOfPath libDir path = do
@@ -56,6 +61,15 @@ realSpec libDir = do
                    ("33:10", ExpressionSplice, ["\"hello\""]),
                    ("36:18", ExpressionSplice, ["9"])
                  ]
+  it "gives the same splices to four runs started at once, without GHC's linker failing" $ do
+    dones <- mapM (const newEmptyMVar) [1 .. 4 :: Int]
+    mapM_ (\done -> forkIO (attempt (splicesOfPath libDir "test/fixtures/splices/Use.hs") >>= putMVar done)) dones
+    outlines <- mapM (fmap (fmap (map outline . splicesFound)) . takeMVar) dones
+    case outlines of
+      Right first : rest -> do
+        length first `shouldBe` 11
+        rest `shouldSatisfy` all (== Right first)
+      _ -> expectationFailure ("the first run did not give splices: " <> show (map (fmap length) outlines))
   it "notes the splices nested in a splice, as GHC printed them" $ do
     ss <- splicesOfPath libDir "test/fixtures/splices/Use.hs"
     let nested = [(renderPosition (spanStart (spliceSpan s)), length (splicePending s)) | s <- splicesFound ss, not (null (splicePending s))]

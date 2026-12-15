@@ -10,9 +10,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8')
 import Data.Text.IO qualified as TIO
-import HInsight (analyseFile, mkLibDir, mkSourceFile, renderError)
-import HInsight.Error (renderDomainError)
-import HInsight.Ghc.Session (ghcInsight)
+import HInsight (analyseFile, ghcInsight, mkLibDir, mkSourceFile, renderDomainError, renderError)
 import HInsight.Tadka (findings, namedSource, renderAdaptError, renderExtras)
 import HInsight.Tadka.Cli (Command (..), Format (..), parseCommand, usageText)
 import HInsight.Toolchain (findGhcLibDir, missingGhcMessage)

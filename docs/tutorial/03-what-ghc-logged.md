@@ -137,7 +137,6 @@ those about the file and a count of those about its imports.
 
 ```haskell
 import HInsight
-import HInsight.Ghc.Session (ghcDeep)
 
 chains   <- chainsFor (ghcDeep dir) FollowingVariables file
 splices  <- splicesFor (ghcDeep dir) file

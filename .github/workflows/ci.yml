@@ -106,6 +106,41 @@ jobs:
       - name: "Ormolu (fixtures excluded because their line numbers are asserted)"
         run: ormolu --mode check $(find src test bench app examples toolchain hinsight-tadka hinsight-cabal -name '*.hs' -not -path 'test/fixtures/*')
 
+  package:
+    name: documentation, metadata and source distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: latest
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cabal/store
+          key: ${{ runner.os }}-package-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('hinsight.cabal', 'hinsight-tadka/hinsight-tadka.cabal', 'hinsight-cabal/hinsight-cabal.cabal') }}
+          restore-keys: ${{ runner.os }}-package-ghc-${{ env.GHC_VERSION }}-
+
+      - name: Haddock builds for every package
+        run: cabal haddock all
+
+      - name: Package metadata is acceptable to Hackage
+        run: |
+          for dir in . hinsight-tadka hinsight-cabal; do
+            (cd "$dir" && cabal check)
+          done
+
+      - name: The source distribution builds and passes its tests without the repository
+        run: |
+          cabal sdist hinsight
+          mkdir -p "$RUNNER_TEMP/sdist"
+          tar xzf dist-newstyle/sdist/hinsight-*.tar.gz -C "$RUNNER_TEMP/sdist"
+          cd "$RUNNER_TEMP/sdist"/hinsight-*
+          cabal build hinsight:all
+          cabal test hinsight-test --test-show-details=direct
+
   independence:
     name: package independence
     runs-on: ubuntu-latest

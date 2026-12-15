@@ -8,6 +8,13 @@ signature raises the second.
 
 ### Changed
 
+- Every GHC session in a process now runs one at a time (`HInsight.Ghc.Gate`).
+  Concurrent calls wait their turn instead of risking a stop of the process by
+  GHC's runtime linker. Calls from several threads no longer run in parallel.
+- `HInsight` re-exports `ghcInsight`, `ghcInsightIn`, `ghcDeep`, `ghcDeepIn`,
+  `ghcRefactor`, `TypeText`, `DomainError`, the environment types,
+  `renderAnalysis` and `renderHoleReport`; the examples and the command-line
+  program import nothing else of the library.
 - The use count of a hole fit now counts the places the source writes a name,
   read from the renamed program. A name GHC adds itself, such as the `>>=` of a
   `do` block, is no longer counted. Before, such a name was counted with the
@@ -24,6 +31,8 @@ signature raises the second.
 
 ### Added
 
+- A CI job that builds the Haddock documentation, runs `cabal check` and builds
+  and tests the source distribution.
 - Tutorials (`docs/tutorial`) and the programs they use (`examples/`), built
   with everything else.
 - `issues.md`: the open engineering items, each with evidence and the fix

@@ -123,6 +123,7 @@ import HInsight.Ghc.ChangeType (changeFacts)
 import HInsight.Ghc.Convert (convertSpan, convertText, fromDomain, renderGhc, renderGhcType)
 import HInsight.Ghc.Environment (applyEnvironment)
 import HInsight.Ghc.Flow (RawPipeline, collect, pipelines)
+import HInsight.Ghc.Gate (exclusively)
 import HInsight.Ghc.Graph (RawModule, collectGraph, projectGraph)
 import HInsight.Ghc.HoleCapture (CapturedHole, holePlugin)
 import HInsight.Ghc.Holes (holeReports)
@@ -221,11 +222,15 @@ catchSession file act = act `catches` [Handler onGhc, Handler onIo]
     failed :: String -> IO (Either InsightError a)
     failed msg = pure (Left (SessionFailure (GhcThrew file (T.pack msg))))
 
+-- | Run one GHC session, alone in this process.
+runExclusive :: LibDir -> Ghc a -> IO a
+runExclusive dir = exclusively . runGhc (Just (libDirPath dir))
+
 runOnce :: LibDir -> Placement -> SourceFile -> IO (Either InsightError Analysis)
 runOnce dir placement file = do
   sink <- newIORef []
   logged <- newIORef []
-  outcome <- runGhc (Just (libDirPath dir)) (typecheck placement sink logged path)
+  outcome <- runExclusive dir (typecheck placement sink logged path)
   captured <- readIORef sink
   evaluate (assemble path (summaryOf placement) outcome captured)
   where
@@ -453,7 +458,7 @@ ghcExtractFacts dir file selection = do
     Just why -> pure (Left (SessionFailure why))
     Nothing -> catchSession (sourceFilePath file) $ do
       logged <- newIORef []
-      result <- runGhc (Just (libDirPath dir)) (factsPass FromHeader logged file selection)
+      result <- runExclusive dir (factsPass FromHeader logged file selection)
       evaluate result
 
 factsPass :: Placement -> IORef [Text] -> SourceFile -> Span -> Ghc (Either InsightError ExtractFacts)
@@ -504,11 +509,11 @@ ghcMoveFacts dir from to name = do
         Right (fromText, toText) -> do
           source <- catchSession fromPath $ do
             logged <- newIORef []
-            result <- runGhc (Just (libDirPath dir)) (moveSourcePass name logged from fromText)
+            result <- runExclusive dir (moveSourcePass name logged from fromText)
             evaluate result
           target <- catchSession toPath $ do
             logged <- newIORef []
-            result <- runGhc (Just (libDirPath dir)) (moveTargetPass name logged to toText)
+            result <- runExclusive dir (moveTargetPass name logged to toText)
             evaluate result
           pure (source >>= \s -> target >>= moveFacts from to name s)
   where
@@ -570,7 +575,7 @@ ghcMoveCheck :: Bool -> LibDir -> SourceFile -> [SourceFile] -> Map SourceFile T
 ghcMoveCheck deferring dir anchor others texts = catchSession (sourceFilePath anchor) $ do
   logged <- newIORef []
   moves <- newIORef []
-  result <- runGhc (Just (libDirPath dir)) (movePass deferring logged moves anchor others texts)
+  result <- runExclusive dir (movePass deferring logged moves anchor others texts)
   evaluate result
 
 data LoggedKind = LoggedError | LoggedUnused
@@ -690,7 +695,7 @@ ghcChangeType dir file name wanted others = do
   case loaded of
     Left failure -> pure (Left failure)
     Right text -> do
-      found <- catchSession path (evaluate =<< runGhc (Just (libDirPath dir)) parsedFacts)
+      found <- catchSession path (evaluate =<< runExclusive dir parsedFacts)
       case found of
         Left failure -> pure (Left failure)
         Right facts -> verifyChangeType checker text facts wanted
@@ -741,7 +746,7 @@ ghcExtractFunction dir file selection name = do
 ghcCheck :: LibDir -> SourceFile -> Text -> IO (Either InsightError Checked)
 ghcCheck dir file contents = catchSession (sourceFilePath file) $ do
   logged <- newIORef []
-  result <- runGhc (Just (libDirPath dir)) (checkPass FromHeader logged file contents)
+  result <- runExclusive dir (checkPass FromHeader logged file contents)
   evaluate result
 
 checkPass :: Placement -> IORef [Text] -> SourceFile -> Text -> Ghc (Either InsightError Checked)
@@ -799,7 +804,7 @@ core dir placement request file = do
     Just why -> pure (Left (SessionFailure why))
     Nothing -> catchSession path $ withSystemTempDirectory "hinsight-core" $ \folder -> do
       logged <- newIORef []
-      result <- runGhc (Just (libDirPath dir)) (corePass placement request folder logged path)
+      result <- runExclusive dir (corePass placement request folder logged path)
       evaluate result
   where
     path :: FilePath
@@ -936,7 +941,7 @@ deep dir placement limit scoping flags wanted finish file = do
     Just why -> pure (Left (SessionFailure why))
     Nothing -> catchSession path $ do
       logged <- newIORef []
-      result <- runGhc (Just (libDirPath dir)) (deepPass placement limit scoping flags wanted logged path)
+      result <- runExclusive dir (deepPass placement limit scoping flags wanted logged path)
       evaluate (result >>= finish)
   where
     path :: FilePath

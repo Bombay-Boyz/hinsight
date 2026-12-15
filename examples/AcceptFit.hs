@@ -8,8 +8,6 @@ import Data.Maybe (listToMaybe)
 import Data.Text.IO qualified as TIO
 import Example.Setup (die', fileOrDie, libDirOrDie, orDie)
 import HInsight
-import HInsight.Error (renderDomainError)
-import HInsight.Ghc.Session (ghcInsight)
 import System.Environment (getArgs)
 
 main :: IO ()

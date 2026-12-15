@@ -2,8 +2,9 @@
 -- Module      : HInsight
 -- Description : Answers questions about Haskell code that need GHC's internals.
 --
--- This facade is the public API. The GHC-backed implementation lives in
--- "HInsight.Ghc.Session".
+-- This facade is the public API: the handles that run GHC ('ghcInsight',
+-- 'ghcDeep', 'ghcRefactor'), the values they take and the values they give
+-- back. Every other module is implementation and may change without notice.
 module HInsight
   ( -- * Inputs
     SourceFile,
@@ -12,6 +13,22 @@ module HInsight
     LibDir,
     mkLibDir,
     libDirPath,
+    Environment,
+    mkEnvironment,
+    ComponentName,
+    mkComponentName,
+    ProjectRoot,
+    mkProjectRoot,
+    GhcFlag,
+    mkGhcFlag,
+    pinnedGhcVersion,
+
+    -- * Running GHC
+    ghcInsight,
+    ghcInsightIn,
+    ghcDeep,
+    ghcDeepIn,
+    ghcRefactor,
 
     -- * Results
     Analysis (..),
@@ -30,6 +47,8 @@ module HInsight
     pipelineType,
     pipelineContext,
     renderPipeline,
+    renderAnalysis,
+    renderHoleReport,
     ProjectGraph,
     ModuleName,
     unModuleName,
@@ -149,12 +168,17 @@ module HInsight
     FunctionName,
     mkFunctionName,
     unFunctionName,
+    TypeText,
+    mkTypeText,
+    unTypeText,
     VerifiedPlan,
     planEdits,
     planNotes,
 
     -- * Failures
     InsightError (..),
+    DomainError (..),
+    renderDomainError,
     EnvironmentError (..),
     RefactorError (..),
     renderError,
@@ -169,9 +193,11 @@ import HInsight.Context (Context (..))
 import HInsight.Core (CoreDetail (..), CoreDump (..), CoreRequest (..), CoreSection (..), MissedKind (..), MissedWarning (..), Optimisation (..), RuleFiring (..), SectionKind (..), coreOnly, emptyCore, renderCore, sectionKind)
 import HInsight.Deep (Deep (..))
 import HInsight.Edit (Edit, EditError (..), EditSet, applyEditSet, editFile, editSetEdits, editSpan, editText, endOfText, mkEdit, mkEditSet, offsetOf, renderEditError)
-import HInsight.Error (EnvironmentError (..), InsightError (..), RefactorError (..), renderError, renderRefactorError)
+import HInsight.Environment (ComponentName, Environment, GhcFlag, ProjectRoot, mkComponentName, mkEnvironment, mkGhcFlag, mkProjectRoot, pinnedGhcVersion)
+import HInsight.Error (DomainError (..), EnvironmentError (..), InsightError (..), RefactorError (..), renderDomainError, renderError, renderRefactorError)
 import HInsight.Explanation (Explanation (..), renderExplanation)
 import HInsight.Flow (FlowKind (..), Pipeline, Stage (..), StageText, pipelineContext, pipelineKind, pipelineSpan, pipelineStages, pipelineType, renderPipeline, unStageText)
+import HInsight.Ghc.Session (ghcDeep, ghcDeepIn, ghcInsight, ghcInsightIn, ghcRefactor)
 import HInsight.Graph (ModuleName, ProjectGraph, dependencyOrder, graphImportCount, graphModules, importCycles, importsOf, renderGraph, unModuleName)
 import HInsight.Hole (HoleFit (..), HoleReport (..), Locality (..), ModuleAlias, RefinementLevel, UseCount, acceptFit, mkModuleAlias, mkRefinementLevel, mkUseCount, rankFits, unModuleAlias, unRefinementLevel, unUseCount)
 import HInsight.Identifier (Identifier, mkIdentifier, unIdentifier)
@@ -179,6 +205,8 @@ import HInsight.Instance (InstanceText, UnresolvedInstance (..), renderUnresolve
 import HInsight.Refactor (FunctionName, mkFunctionName, unFunctionName)
 import HInsight.Refactor.Handle (Refactor (..))
 import HInsight.Refactor.Verify (VerifiedPlan, planEdits, planNotes)
+import HInsight.Report (renderAnalysis, renderHoleReport)
 import HInsight.Source (Column, Line, Position, SourceFile, Span, mkColumn, mkLine, mkPosition, mkSourceFile, mkSpan, positionColumn, positionLine, renderPosition, sourceFilePath, spanContains, spanEnd, spanStart, unColumn, unLine)
 import HInsight.Splice (Splice, SpliceKind (..), Splices (..), emptySplices, renderSplice, renderSplices, spliceKind, splicePending, spliceRaw, spliceResult, spliceSource, spliceSpan)
 import HInsight.Suggestion (HintKind (..), Suggested (..), Suggestion, renderSuggested, suggestionKind, suggestionText)
+import HInsight.TypeText (TypeText, mkTypeText, unTypeText)

@@ -9,9 +9,6 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Example.Setup (die', fileOrDie, libDirOrDie, orDie)
 import HInsight
-import HInsight.Error (renderDomainError)
-import HInsight.Ghc.Session (ghcRefactor)
-import HInsight.TypeText (mkTypeText)
 import System.Environment (getArgs)
 import Text.Read (readMaybe)
 

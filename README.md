@@ -97,11 +97,11 @@ Early. Read this before relying on it.
   any code the project's author wrote. Analyse only code you would be willing to
   build. No analysis has a time limit, so a splice that never returns never
   returns (`SECURITY.md`).
-- The typecheck-only analysis can run on several threads at once. The passes
-  that load compiled code (`splicesFor`, and `coreOf` with STG) must not run at
-  the same time as one another in one process: GHC's loader is shared by the
-  whole process, and two at once can stop it. Run them one at a time
-  (`docs/tutorial/05-embedding.md`).
+- Every GHC session in a process runs one at a time. GHC's runtime linker is
+  shared by the whole process and two sessions loading compiled code at once
+  stop it, so the library takes a lock around each session. Calls from several
+  threads are safe and wait their turn; they do not run in parallel
+  (`docs/tutorial/05-embedding.md`, `docs/decisions.md`, item 24).
 - Known open items, each with the fix proposed, are in `issues.md`.
 - The trace, splice and Core passes are checked against GHC 9.10.3 by tests that
   run it. Open items of the explanation phase are listed in
@@ -163,7 +163,7 @@ See `hinsight-tadka/README.md` and `docs/decisions.md`, item 12.
 `hinsight-cabal/` is a third package. It asks cabal, through
 [hie-bios](https://hackage.haskell.org/package/hie-bios), how the component a
 file belongs to is compiled, and returns that as an `Environment` for
-`HInsight.Ghc.Session.ghcInsightIn`, or through the handle `ghcInsightWith`. Try
+`ghcInsightIn`, or through the handle `ghcInsightWith`. Try
 it with `cabal run hinsight-cabal-demo -- src/HInsight/Environment.hs`. See
 `docs/phase-environment.md`, steps 3 and 4, and `docs/decisions.md`, items 13
 and 15.

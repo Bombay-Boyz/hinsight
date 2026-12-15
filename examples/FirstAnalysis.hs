@@ -8,7 +8,6 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Example.Setup (die', fileOrDie, libDirOrDie, orDie)
 import HInsight
-import HInsight.Ghc.Session (ghcInsight)
 import System.Environment (getArgs)
 
 main :: IO ()

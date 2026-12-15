@@ -321,6 +321,26 @@ helper-process design (protocol, server and client packages), which would let a
 static program run splices elsewhere, is not built; GHC's own external
 interpreter is the first thing to try if a static binary is wanted.
 
+## 24. One GHC session at a time, behind one lock
+
+GHC's runtime linker holds a table for the whole process. Two sessions that load
+the same module's object code at once (a splice, or Core with STG) collide, and
+the linker ends the process; the failure cannot be caught. Six concurrent calls,
+two of them `splicesFor` on the same file, showed it.
+
+Every session therefore runs through `exclusively` in `HInsight.Ghc.Gate`, a
+lock held for the length of a session and released on any exit. This is global
+state, which Standard 1.8 treats as a hazard, and it is the one place
+`unsafePerformIO` is allowed (`.hlint.yaml`). It is justified because what it
+guards is itself process-global: a lock held by a value the caller made would
+not stop two such values from colliding in the linker.
+
+The cost is that analyses do not run in parallel, and one long splice holds
+every other call. The way back to parallel work is a worker process for each
+loading pass, with its own linker (`issues.md`, I-02). Differences in the
+output of two runs of the same splice file are GHC's own unique names in the
+text it prints (`spn_a2lY`), not a change in what was found.
+
 ## Checks that run on every push
 
 Build with `-Werror`, tests (including those that run a real GHC 9.10.3),

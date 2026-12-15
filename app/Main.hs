@@ -6,11 +6,8 @@ module Main (main) where
 import Data.Bifunctor (first)
 import Data.Text (Text)
 import Data.Text.IO qualified as TIO
-import HInsight (Deep (..), LibDir, SourceFile, analyseFile, mkLibDir, mkSourceFile, renderChains, renderCore, renderError, renderSplices)
+import HInsight (Deep (..), LibDir, SourceFile, analyseFile, ghcDeep, ghcInsight, mkLibDir, mkSourceFile, renderAnalysis, renderChains, renderCore, renderDomainError, renderError, renderSplices)
 import HInsight.Cli (Command (..), parseCommand, usageText)
-import HInsight.Error (renderDomainError)
-import HInsight.Ghc.Session (ghcDeep, ghcInsight)
-import HInsight.Report (renderAnalysis)
 import HInsight.Toolchain (findGhcLibDir, missingGhcMessage)
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)

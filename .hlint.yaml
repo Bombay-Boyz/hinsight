@@ -11,7 +11,7 @@
     - {name: "!!", within: [], message: "Partial. Use a safe lookup."}
     - {name: error, within: [], message: "Banned. Return a typed error."}
     - {name: undefined, within: [], message: "Banned. No placeholders."}
-    - {name: unsafePerformIO, within: [], message: "Banned. Breaks referential transparency."}
+    - {name: unsafePerformIO, within: [HInsight.Ghc.Gate], message: "Banned. Breaks referential transparency. Allowed once, for the process-wide GHC lock."}
     - {name: foldl, within: [], message: "Lazy accumulator. Use a strict fold."}
 - modules:
     - {name: Debug.Trace, within: [], message: "Banned in committed code."}

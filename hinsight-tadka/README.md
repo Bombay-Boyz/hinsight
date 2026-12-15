@@ -21,15 +21,18 @@ JSON.
 
 As a library:
 
-```haskell
-import HInsight.Tadka (findings, namedSource)
-import Tadka (defaultConfig, reportDiagnostic)
+The whole path from a file to drawn diagnostics is `analyse` in
+[`app/Main.hs`](app/Main.hs), which CI builds. Its core is:
 
--- text is the text of the file that was analysed
--- Right src = namedSource path text
--- Right fs = findings src analysis
--- mapM_ (reportDiagnostic defaultConfig) fs
+```haskell
+result <- analyseFile (ghcInsight dir) file
+src    <- namedSource path text      -- text of the file that was analysed
+drawn  <- findings src analysis      -- analysis is the Right of result
+mapM_ (Td.reportDiagnostic config) drawn
 ```
+
+(`namedSource` and `findings` return `Either AdaptError`; the program shows the
+handling.)
 
 Every `Finding` is a Tadka `Diagnostic`, so any Tadka renderer works. The
 conversion from GHC's line and column to Tadka's character offsets counts a tab

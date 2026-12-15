@@ -20,7 +20,7 @@ Your code takes the handle as an argument. It does not import GHC.
 problems :: (Monad m) => Insight m -> SourceFile -> m (Either InsightError Int)
 ```
 
-The GHC-backed values live in `HInsight.Ghc.Session`. The `ghc` library is a
+The GHC-backed values (`ghcInsight` and its siblings) are exported by `HInsight` too. The `ghc` library is a
 dependency of the package either way; what the handle gives you is a seam.
 
 ## Test without GHC
@@ -80,20 +80,21 @@ be drawn as annotated source, read aloud by a screen reader or emitted as JSON
 Each analysis starts a fresh GHC session, so a call is correct and not fast. Two
 things follow.
 
-**Threads.** `analyseFile` runs in its own session and can run on several threads:
-twelve at once gave the same output as twelve in a row. The passes that load
-compiled code into the process (`splicesFor`, and `coreOf` with STG) must not run
-at the same time as one another: GHC's loader is shared by the whole process, and
-two at once stopped the process with
+**Threads.** Any call can be made from any thread. GHC's runtime linker is shared
+by the whole process, and two sessions that load compiled code at once (a
+`splicesFor`, or `coreOf` with STG) once stopped a test program with
 
 ```
 GHC runtime linker: fatal error: I found a duplicate definition for symbol
    Lib_zdtrModule_closure
 ```
 
-That is not an exception you can catch. Run these passes one at a time, for
-example behind an `MVar` of your own. `issues.md` (I-01) proposes making the
-library do it.
+That is not an exception a caller can catch, so the library runs one GHC session
+at a time in the process: a call started while another runs waits for it. Six,
+twelve and twenty-four calls at once, splices among them, now finish and give
+what the same calls give one after another (`test/HInsight/SpliceGhcSpec.hs`).
+The cost is that analyses do not run in parallel; use separate processes if you
+need that. A long splice holds the lock, so every other call waits behind it.
 
 **Trust and time.** Typechecking runs Template Haskell. A file can run code when
 it is analysed, and nothing stops a splice that never returns. See
@@ -102,8 +103,9 @@ stop.
 
 ## What is stable
 
-The facade `HInsight` is the intended public API. Some things you need are not
-yet in it (`ghcInsight` and its siblings, `mkTypeText`, `renderDomainError`);
-`issues.md` (I-03) lists them. Until they are, your imports will name
-`HInsight.Ghc.Session`, `HInsight.TypeText` and `HInsight.Error`, as the programs in
-`examples/` do, and a change there is not yet a version bump.
+The facade `HInsight` is the public API: the handles that run GHC (`ghcInsight`,
+`ghcDeep`, `ghcRefactor` and the `...In` forms that take an `Environment`), the
+values they take and give back, and the errors. The other modules are
+implementation. They are still exposed by the package (`issues.md`, I-03), so
+import only `HInsight`; a change to anything else is not a version bump. Finding
+the GHC library folder is in `hinsight-toolchain` (`findGhcLibDir`).
