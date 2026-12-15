@@ -15,13 +15,9 @@ import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import HInsight
-import HInsight.Error (DomainError)
-import HInsight.Ghc.Session (ghcDeep, ghcInsight)
 import HInsight.Graph (mkModuleName)
 import HInsight.Refactor.Move (Anchor (..), ExportClose (..), MoveFacts (..), planMove)
-import HInsight.Report (renderAnalysis)
 import HInsight.Toolchain (findGhcLibDir)
-import HInsight.TypeText (mkTypeText)
 import Test.Tasty.Bench
 
 main :: IO ()

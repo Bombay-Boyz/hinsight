@@ -10,8 +10,7 @@ import Control.Exception (finally)
 import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import HInsight
-import HInsight.Environment (mkComponentName, mkEnvironment, mkGhcFlag, mkProjectRoot, pinnedGhcVersion)
-import HInsight.Ghc.Session (ghcDeep, ghcDeepIn, ghcDeepLimited, ghcInsight)
+import HInsight.Ghc.Session (ghcDeepLimited)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
 import HInsight.Trace (mkRecordLimit)

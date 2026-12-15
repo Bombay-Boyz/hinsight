@@ -11,20 +11,12 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import HInsight
 import HInsight.Environment
-  ( Environment,
-    mkComponentName,
-    mkEnvironment,
-    mkGhcFlag,
-    mkProjectRoot,
-    pinnedGhcVersion,
-    summaryDropped,
+  ( summaryDropped,
     summaryFlagCount,
     unGhcFlag,
   )
-import HInsight.Ghc.Session (ghcInsightIn)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
-import HInsight.TypeText (unTypeText)
 import System.Directory (canonicalizePath)
 import Test.Hspec
 

@@ -14,11 +14,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import HInsight
 import HInsight.Error (SessionError (..))
-import HInsight.Ghc.Session (ghcInsight)
 import HInsight.Graph (emptyGraph)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
-import HInsight.TypeText (unTypeText)
 import System.Directory (createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)
 import System.FilePath ((</>))
 import System.Process (getCurrentPid)

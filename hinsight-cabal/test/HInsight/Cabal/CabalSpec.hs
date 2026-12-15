@@ -17,10 +17,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import HInsight
 import HInsight.Cabal (cabalEnvironment)
-import HInsight.Environment (Environment, environmentComponent, environmentFlags, environmentRoot, projectRootPath, unComponentName, unGhcFlag)
-import HInsight.Ghc.Session (ghcInsightIn)
+import HInsight.Environment (environmentComponent, environmentFlags, environmentRoot, projectRootPath, unComponentName, unGhcFlag)
 import HInsight.Toolchain (findGhcLibDir)
-import HInsight.TypeText (unTypeText)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, findExecutable, listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)

@@ -11,10 +11,8 @@ module HInsight.EvidenceSpec (spec) where
 import Data.Foldable (for_)
 import Data.Text qualified as T
 import HInsight
-import HInsight.Ghc.Session (ghcInsight)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
-import HInsight.TypeText (unTypeText)
 import Test.Hspec
 
 analyse :: FilePath -> FilePath -> IO Analysis

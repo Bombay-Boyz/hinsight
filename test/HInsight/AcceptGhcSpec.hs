@@ -7,8 +7,6 @@ import Control.Exception (finally)
 import Data.Map.Strict qualified as M
 import Data.Text.IO qualified as TIO
 import HInsight
-import HInsight.Environment (mkComponentName, mkEnvironment, mkGhcFlag, mkProjectRoot, pinnedGhcVersion)
-import HInsight.Ghc.Session (ghcInsight, ghcInsightIn)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)

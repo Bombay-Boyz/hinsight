@@ -10,8 +10,6 @@ import Data.List (isPrefixOf, sort)
 import Data.Text (Text)
 import Data.Text qualified as T
 import HInsight
-import HInsight.Environment (mkComponentName, mkEnvironment, mkGhcFlag, mkProjectRoot, pinnedGhcVersion)
-import HInsight.Ghc.Session (ghcDeep, ghcDeepIn)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
 import System.Directory (canonicalizePath, doesDirectoryExist, getTemporaryDirectory, listDirectory)

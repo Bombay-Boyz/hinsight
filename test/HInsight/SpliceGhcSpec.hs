@@ -11,8 +11,6 @@ import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (SomeException, finally, try)
 import Data.Text (Text)
 import HInsight
-import HInsight.Environment (mkComponentName, mkEnvironment, mkGhcFlag, mkProjectRoot, pinnedGhcVersion)
-import HInsight.Ghc.Session (ghcDeep, ghcDeepIn)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, getTemporaryDirectory, removeDirectoryRecursive)
