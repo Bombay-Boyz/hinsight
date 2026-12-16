@@ -59,6 +59,15 @@ realSpec libDir = do
                    ("33:10", ExpressionSplice, ["\"hello\""]),
                    ("36:18", ExpressionSplice, ["9"])
                  ]
+  it "stops a splice that never returns at the limit, and analyses the next file" $ do
+    dir <- ok (mkLibDir libDir)
+    hung <- ok (mkSourceFile "test/fixtures/splices/Hang.hs")
+    fine <- ok (mkSourceFile "test/fixtures/splices/Use.hs")
+    let limited = withinSeconds 3 (ghcDeep dir)
+    stopped <- splicesFor limited hung
+    stopped `shouldBe` Left (SessionFailure (TimedOut 3))
+    after <- splicesFor limited fine
+    fmap (length . splicesFound) after `shouldBe` Right 11
   it "gives the same splices to four runs started at once, without GHC's linker failing" $ do
     dones <- mapM (const newEmptyMVar) [1 .. 4 :: Int]
     mapM_ (\done -> forkIO (attempt (splicesOfPath libDir "test/fixtures/splices/Use.hs") >>= putMVar done)) dones

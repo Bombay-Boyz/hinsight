@@ -97,9 +97,17 @@ The cost is that analyses do not run in parallel; use separate processes if you
 need that. A long splice holds the lock, so every other call waits behind it.
 
 **Trust and time.** Typechecking runs Template Haskell. A file can run code when
-it is analysed, and nothing stops a splice that never returns. See
-`SECURITY.md`. If you need a time limit, run the analysis in a process you can
-stop.
+it is analysed, and a splice may never return. Give the handle a limit and a call that runs past it
+gives `TimedOut` instead of holding the lock for ever:
+
+```haskell
+let insight = withinSeconds 30 (ghcInsight dir)
+```
+
+The limit counts from the call, so time spent waiting behind another session
+counts. It ends a splice that waits or computes in Haskell; it cannot end code
+stuck in a foreign call. See `SECURITY.md`. For a guarantee, run the analysis in
+a process you can stop.
 
 ## What is stable
 

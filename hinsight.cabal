@@ -99,6 +99,7 @@ library
     HInsight.Hole
     HInsight.Identifier
     HInsight.Instance
+    HInsight.Limit
     HInsight.Project
     HInsight.Refactor
     HInsight.Refactor.ChangeType

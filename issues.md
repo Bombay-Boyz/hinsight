@@ -10,7 +10,7 @@ record.
 
 | ID | Severity | Item |
 |---|---|---|
-| I-02 | High | Analysing a file runs its code, and no analysis can be bounded or cancelled |
+| I-02 | High | Analysing a file runs its code; the time limit exists, the worker process does not |
 | I-03 | Medium | Every module is public (the facade itself is now complete) |
 | I-04 | Medium | CI has no coverage measurement (the haddock, metadata and sdist job is added, not yet run) |
 | I-05 | Medium | The musl recipe is measured only on a test program |
@@ -48,14 +48,19 @@ recursion and not for time.
    the existing plain data types, which have `Show` and `Eq` instances already).
    The parent can then give the worker a time limit, stop it, run it as a
    restricted user or in a container, and survive its crash. A worker would also let analyses run in parallel again.
-3. Interim, smaller: a `ghcInsightWithin :: Int -> ...` that wraps the call in
-   `System.Timeout.timeout` and reports a typed `Timeout` error. It does not stop
-   a splice stuck in a foreign call, and killing GHC's linker mid-load may leave
-   the process unusable, so say so beside it. Worth doing only if the worker is
-   far off.
+3. Interim, smaller: `withinSeconds` (`HInsight.Limit`) wraps each call of a
+   handle in `System.Timeout.timeout` and reports `TimedOut`. Done in this
+   change. It does not stop a splice stuck in a foreign call, and killing GHC
+   mid-load may leave the process unusable, so the documentation says so beside
+   it.
 
-**Done when.** A fixture whose splice never returns yields `Left (SessionFailure
-Timeout)` within the bound, and the next analysis in the same process succeeds.
+**Status.** Step 3 is done and checked on real GHC: a splice that never returns
+is stopped at the limit and the next analysis in the same process succeeds, with
+and without the threaded runtime. Step 1 is done. Step 2, the worker, is not;
+that is what remains of this issue.
+
+**Done when.** The time-limit case is met (`SpliceGhcSpec`). The issue closes when
+the splice runs in a worker the parent can stop, restrict and survive.
 
 ---
 

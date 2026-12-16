@@ -14,9 +14,13 @@ What follows from that:
 
 - Analyse only code you would be willing to build. For anything else, run
   hinsight in a container or a user account that has nothing to lose.
-- No analysis has a time limit, and none can be cancelled from inside the
-  library. A splice that never returns never returns. A caller that needs a
-  limit must run the analysis in a process it can stop.
+- A call can be given a time limit with `withinSeconds` (`HInsight.Limit`). A
+  splice that waits or computes in Haskell is stopped at the limit and the call
+  gives `TimedOut`; this was checked with a splice that never returns, and the
+  next analysis in the same process worked. It does not stop code stuck in a
+  foreign call, and GHC may be left part-way through loading. Without
+  `withinSeconds` a splice that never returns never returns. For a guarantee,
+  run the analysis in a process you can stop.
 - hinsight never writes to the files it analyses. A refactoring is returned as
   a plan; the caller decides whether to write it.
 

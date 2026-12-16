@@ -31,6 +31,8 @@ signature raises the second.
 
 ### Added
 
+- `withinSeconds` (`HInsight.Limit`): a time limit on every call of an
+  `Insight`, `Deep` or `Refactor` handle, and `TimedOut` in `SessionError`.
 - A CI job that builds the Haddock documentation, runs `cabal check` and builds
   and tests the source distribution.
 - Tutorials (`docs/tutorial`) and the programs they use (`examples/`), built

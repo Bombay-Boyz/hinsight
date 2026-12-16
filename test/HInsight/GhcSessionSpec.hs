@@ -13,7 +13,6 @@ import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import HInsight
-import HInsight.Error (SessionError (..))
 import HInsight.Graph (emptyGraph)
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)

@@ -177,6 +177,9 @@ data SessionError
   | -- | The file typechecked, but GHC then failed to make its Core. The first
     -- field is the file; the second is what GHC reported, on one line.
     CoreFailed FilePath Text
+  | -- | The call did not finish within the time limit it was given, in
+    -- seconds (see "HInsight.Limit").
+    TimedOut Int
   deriving stock (Eq, Show)
 
 -- | GHC's data could not be turned into a domain value.
@@ -255,6 +258,7 @@ renderSession = \case
   DependencyFailed p why ->
     "a module imported by " <> T.pack p <> " did not compile, so it was not analysed: " <> why
   CoreFailed p why -> "GHC could not make the Core of " <> T.pack p <> ": " <> why
+  TimedOut secs -> "the analysis did not finish within " <> tshow secs <> " seconds and was stopped"
 
 renderExtraction :: ExtractionError -> Text
 renderExtraction = \case

@@ -26,6 +26,8 @@ spec = describe "renderError" $ do
     let t = rendered (SessionFailure (CoreFailed "a.hs" "desugarer panic"))
     t `shouldSatisfy` T.isInfixOf "a.hs"
     t `shouldSatisfy` T.isInfixOf "desugarer panic"
+  it "says how long the limit was when a call is stopped" $
+    rendered (SessionFailure (TimedOut 30)) `shouldSatisfy` T.isInfixOf "30 seconds"
   it "names the file that is missing from the module graph" $
     rendered (SessionFailure (TargetNotInGraph "a.hs")) `shouldSatisfy` T.isInfixOf "a.hs"
   it "names the file and the cause of an invalid value from GHC" $ do

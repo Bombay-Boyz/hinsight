@@ -30,6 +30,9 @@ module HInsight
     ghcDeepIn,
     ghcRefactor,
 
+    -- * Limiting a call
+    Limited (..),
+
     -- * Results
     Analysis (..),
     emptyAnalysis,
@@ -181,6 +184,7 @@ module HInsight
     renderDomainError,
     EnvironmentError (..),
     RefactorError (..),
+    SessionError (..),
     renderError,
     renderRefactorError,
   )
@@ -194,7 +198,7 @@ import HInsight.Core (CoreDetail (..), CoreDump (..), CoreRequest (..), CoreSect
 import HInsight.Deep (Deep (..))
 import HInsight.Edit (Edit, EditError (..), EditSet, applyEditSet, editFile, editSetEdits, editSpan, editText, endOfText, mkEdit, mkEditSet, offsetOf, renderEditError)
 import HInsight.Environment (ComponentName, Environment, GhcFlag, ProjectRoot, mkComponentName, mkEnvironment, mkGhcFlag, mkProjectRoot, pinnedGhcVersion)
-import HInsight.Error (DomainError (..), EnvironmentError (..), InsightError (..), RefactorError (..), renderDomainError, renderError, renderRefactorError)
+import HInsight.Error (DomainError (..), EnvironmentError (..), InsightError (..), RefactorError (..), SessionError (..), renderDomainError, renderError, renderRefactorError)
 import HInsight.Explanation (Explanation (..), renderExplanation)
 import HInsight.Flow (FlowKind (..), Pipeline, Stage (..), StageText, pipelineContext, pipelineKind, pipelineSpan, pipelineStages, pipelineType, renderPipeline, unStageText)
 import HInsight.Ghc.Session (ghcDeep, ghcDeepIn, ghcInsight, ghcInsightIn, ghcRefactor)
@@ -202,6 +206,7 @@ import HInsight.Graph (ModuleName, ProjectGraph, dependencyOrder, graphImportCou
 import HInsight.Hole (HoleFit (..), HoleReport (..), Locality (..), ModuleAlias, RefinementLevel, UseCount, acceptFit, mkModuleAlias, mkRefinementLevel, mkUseCount, rankFits, unModuleAlias, unRefinementLevel, unUseCount)
 import HInsight.Identifier (Identifier, mkIdentifier, unIdentifier)
 import HInsight.Instance (InstanceText, UnresolvedInstance (..), renderUnresolvedInstance, unInstanceText)
+import HInsight.Limit (Limited (..))
 import HInsight.Refactor (FunctionName, mkFunctionName, unFunctionName)
 import HInsight.Refactor.Handle (Refactor (..))
 import HInsight.Refactor.Verify (VerifiedPlan, planEdits, planNotes)
