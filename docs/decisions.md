@@ -284,6 +284,14 @@ plan with GHC's message. An error in another file is a note, "GHC reports a plac
 still to fix", with its position and GHC's text. Nothing in those files is
 edited.
 
+A message GHC logs with no source place is not placed in any file: it is
+attributed to the changed file, so it refuses the plan like an error there. This
+is deliberate. A plan is "verified" only if GHC accepted the result, and a
+message with no place cannot be shown to belong to another file, so passing it
+as a note could let a rejected change through. Refusing cannot do that harm. The
+cost is a refusal where a position-less error was unrelated to the change; GHC's
+text is in the refusal, so the caller sees what it was. (`issues.md`, I-06.)
+
 ## 22. MoveDefinition: GHC decides the imports, and a cycle is refused
 
 The definition moves with its signature and the Haddock comment directly above
@@ -314,7 +322,7 @@ static program cannot. Linking GMP's archive and exporting the program's symbols
 (`-optl-Wl,--export-dynamic`), with the shared GMP hidden from the linker, gives
 a dynamically linked build that needs only the system's musl and still runs a
 splice (about 148 MB). Without the export a splice fails to find GMP's symbols.
-This was measured on the test program, not on the full library.
+This was measured on the test program. `musl-build.yml` (run by hand) builds the real demos that way and checks them; its sizes belong here once it has run.
 
 Decision: a build that must run Template Haskell stays dynamically linked. The
 helper-process design (protocol, server and client packages), which would let a

@@ -1,0 +1,32 @@
+name: musl build
+
+# Run by hand from the Actions tab. It does not run on a push or a pull request.
+# It builds the real demos on Alpine Linux with the recipe of docs/decisions.md,
+# item 23, and fails if a demo needs libgmp, cannot analyse a file, or cannot
+# run a Template Haskell splice or make Core.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  musl:
+    name: build the demos on musl
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and check on Alpine
+        shell: bash
+        run: |
+          set -o pipefail
+          sh scripts/musl-build.sh 2>&1 | tee musl-build.out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: musl-build
+          path: musl-build.out
+          if-no-files-found: warn

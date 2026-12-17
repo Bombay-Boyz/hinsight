@@ -31,6 +31,9 @@ signature raises the second.
 
 ### Added
 
+- A manual workflow, `musl-build.yml`, that builds the demos on Alpine with the
+  GMP recipe and checks them (`scripts/musl-build.sh`).
+- A CI job that runs the tests with coverage and publishes the report.
 - `withinSeconds` (`HInsight.Limit`): a time limit on every call of an
   `Insight`, `Deep` or `Refactor` handle, and `TimedOut` in `SessionError`.
 - A CI job that builds the Haddock documentation, runs `cabal check` and builds

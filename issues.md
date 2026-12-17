@@ -12,10 +12,9 @@ record.
 |---|---|---|
 | I-02 | High | Analysing a file runs its code; the time limit exists, the worker process does not |
 | I-03 | Medium | Every module is public (the facade itself is now complete) |
-| I-04 | Medium | CI has no coverage measurement (the haddock, metadata and sdist job is added, not yet run) |
-| I-05 | Medium | The musl recipe is measured only on a test program |
-| I-06 | Low | A GHC error with no source position is attributed to the file being changed |
-| I-07 | Low | The Tadka README's library example is a comment, not code |
+| I-04 | Medium | CI measures coverage but sets no threshold (the report job is added, not yet run) |
+| I-05 | Medium | The musl recipe is unproven on the full build (the workflow is added, not yet run) |
+| I-06 | Low | A position-less GHC error refuses the change; kept on purpose, now documented |
 
 ---
 
@@ -110,9 +109,12 @@ the baseline is known).
 **Status.** The first three are now the `package` job in `ci.yml`. They could not
 be run where they were written, so the first run may be red for a reason that is
 a real finding (a file missing from the tarball, a metadata warning); fix what it
-reports. Coverage is not added.
+reports. The fourth is now the `coverage` job: it runs the test suite with
+`--enable-coverage`, writes the per-module summary to the run's summary page and
+uploads the HTML report. It has not run either. No threshold is set, because
+none can be chosen before there is a baseline.
 
-**Done when.** The `package` job passes, and a coverage report is published.
+**Done when.** Both jobs pass, and a threshold is set from the first report.
 
 ---
 
@@ -132,6 +134,14 @@ only show on the real program, and a recipe nobody has run on it is a guess.
 `gmp-dev`, hides `libgmp.so`, builds `hinsight-demo` and `hinsight-tadka-demo`
 with the flags, runs them on the splice and Core fixtures, checks `ldd` shows no
 `libgmp`, and uploads the binaries and their sizes.
+
+**Status.** `musl-build.yml` and `scripts/musl-build.sh` are written to that
+description: they build `hinsight-demo` and `hinsight-tadka-demo` with the
+recipe, then check that `ldd` lists no `libgmp`, that each demo analyses a file,
+and that `hinsight-demo` runs the splices of `Use.hs` and makes Core. They print
+the size of each binary and fail if a check fails. They have not been run: the
+recipe's dependencies (the Alpine packages, `cabal` from ghcup, the Hackage
+packages) can only be tried on the runner.
 
 **Done when.** The workflow is green and its sizes are in `docs/decisions.md`,
 item 23.
@@ -157,20 +167,16 @@ documentation.
 treat it as a note unless GHC reports no error in the changed file and still
 rejects the result. Add a fixture that produces such an error in a watched file.
 
-**Done when.** The fixture yields a plan with a note, and `docs/decisions.md`,
-item 20 or 21, states the rule.
+**Decision.** Kept. `VerifiedPlan` means GHC accepted the result. A message GHC
+gives with no place cannot be shown to be about another file, so letting it pass
+as a note would let a rejected change through; refusing is the direction that
+cannot do harm. The tests state the behaviour (`ChangeTypeSpec`: a position-less
+error against the changed file refuses). The rule is now in `docs/decisions.md`,
+item 21. If a real case turns up of a position-less error that blocks a good
+change, GHC's own text for it will say what it is, and the rule can be narrowed
+from that evidence, not from a guess.
 
----
-
-## I-07 (Low): The Tadka README's library example is a comment, not code
-
-**Evidence.** `hinsight-tadka/README.md` shows its library use as imports and
-comment lines (`-- Right src = namedSource path text`). It is not compiled, so
-it can drift. The same was true of the main README's examples, which did not
-compile cleanly (below).
-
-**Proposed fix.** Add a `hinsight-tadka` example program, built by CI like the
-ones in `examples/`, and make the README quote it.
+**Done when.** Nothing further is planned; reopen it on such a case.
 
 ---
 
@@ -179,6 +185,7 @@ ones in `examples/`, and make the README quote it.
 | Item | What was wrong | Fix |
 |---|---|---|
 | I-01 | Two sessions loading compiled code at once (`splicesFor` twice, found with six concurrent calls) stopped the whole process with the runtime linker's "duplicate definition" error, which cannot be caught. | `HInsight.Ghc.Gate` runs one GHC session at a time in the process; every session starts through it. Six, twelve and twenty-four concurrent calls, splices among them, finish. Test added to `SpliceGhcSpec`. Decision 24. |
+| I-07 | The Tadka README's library example was three lines of comments. | It quotes the core of `hinsight-tadka/app/Main.hs`, which CI builds, and says what the two functions return. |
 | Facade | `HInsight` called itself the public API but lacked `ghcInsight`, `ghcDeep`, `ghcRefactor`, `TypeText`, `DomainError` and the environment types. | Added, with `renderAnalysis` and `renderHoleReport`. The examples and the command-line program now import only `HInsight` (and the toolchain finder). |
 | Use counts | The count included variables GHC adds itself. Shown on `test/fixtures/uses/UsesDo.hs`: the fit `>>=` was "used 1" in a file that never writes it, because the `do` block adds one. | Counted from the renamed program, where only written names carry a source place. `>>=` is now 0; the counts of the existing fixtures (3, 0 and 2) are unchanged; constructors, record selectors and operators are covered by `UsesMisc.hs`. Decision 16 updated. |
 | README examples | The "Use" examples had partial pattern matches (`let Right libDir = ...`), which the project's own `-Wincomplete-uni-patterns` warns on, no type signature, and placeholder paths. Nothing compiled them. | Replaced by `examples/`, built with everything else. |

@@ -141,6 +141,45 @@ jobs:
           cabal build all
           cabal test hinsight-test --test-show-details=direct
 
+  coverage:
+    name: coverage of the test suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: latest
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cabal/store
+          key: ${{ runner.os }}-coverage-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('hinsight.cabal', 'cabal.project') }}
+          restore-keys: ${{ runner.os }}-coverage-ghc-${{ env.GHC_VERSION }}-
+
+      # A report, not a threshold: the first run sets the baseline that a
+      # threshold can later be chosen from.
+      - name: Test with coverage
+        run: cabal test hinsight-test --enable-coverage --builddir=dist-coverage --test-show-details=direct
+
+      - name: Summary of what the tests cover
+        run: |
+          tix=$(find dist-coverage -name 'hinsight-test.tix' | head -n 1)
+          mix=$(find dist-coverage -type d -path '*hpc/vanilla/mix/hinsight-0.1.0.0' | head -n 1)
+          {
+            echo '## Coverage of the library by the test suite'
+            echo '```'
+            hpc report "$tix" --hpcdir="$mix" --srcdir=. --per-module
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: dist-coverage/**/hpc/vanilla/html
+          if-no-files-found: warn
+
   independence:
     name: package independence
     runs-on: ubuntu-latest
