@@ -66,8 +66,8 @@ realSpec libDir = do
     let limited = withinSeconds 3 (ghcDeep dir)
     stopped <- splicesFor limited hung
     stopped `shouldBe` Left (SessionFailure (TimedOut 3))
-    after <- splicesFor limited fine
-    fmap (length . splicesFound) after `shouldBe` Right 11
+    followed <- splicesFor limited fine
+    fmap (length . splicesFound) followed `shouldBe` Right 11
   it "gives the same splices to four runs started at once, without GHC's linker failing" $ do
     dones <- mapM (const newEmptyMVar) [1 .. 4 :: Int]
     mapM_ (\done -> forkIO (attempt (splicesOfPath libDir "test/fixtures/splices/Use.hs") >>= putMVar done)) dones
