@@ -75,6 +75,22 @@ jobs:
           fi
           test -f "$HOME/.local/bin/weeder"
 
+      # The cache keeps the HIE files of modules that were later deleted, and
+      # weeder reports their definitions as dead. Remove the HIE files whose
+      # source file is gone.
+      - name: Remove HIE files of modules that no longer exist
+        run: |
+          prune() {
+            [ -d "$1" ] || return 0
+            find "$1" -name '*.hie' | while read -r hie; do
+              rel=${hie#"$1"/}
+              if [ ! -f "$2/${rel%.hie}.hs" ]; then echo "removing stale $hie"; rm "$hie"; fi
+            done
+          }
+          prune .hie/lib src
+          prune .hie/toolchain toolchain
+          prune .hie/test test
+
       - name: Find dead code with weeder
         run: |
           # With no .hie files weeder finds nothing and passes, which would
