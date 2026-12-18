@@ -95,13 +95,13 @@ Early. Read this before relying on it.
   build cannot run Template Haskell splices (`docs/decisions.md`, item 23).
 - Analysing a file that uses Template Haskell runs its splices, which can run
   any code the project's author wrote. Analyse only code you would be willing to
-  build. No analysis has a time limit, so a splice that never returns never
-  returns (`SECURITY.md`).
-- Every GHC session in a process runs one at a time. GHC's runtime linker is
-  shared by the whole process and two sessions loading compiled code at once
-  stop it, so the library takes a lock around each session. Calls from several
-  threads are safe and wait their turn; they do not run in parallel
-  (`docs/tutorial/05-embedding.md`, `docs/decisions.md`, item 24).
+  build. The splices run in GHC's own interpreter process (`ghc-iserv`), not in
+  yours: a splice that crashes or loops harms that process only, a call can be
+  given a time limit (`withinSeconds`), and the interpreter can be run through a
+  wrapper that restricts it (`SECURITY.md`, `docs/decisions.md`, item 24). It
+  still runs as you; restricting what it may touch is the wrapper's job.
+- Calls from several threads run in parallel. Each session has its own
+  interpreter process, so two sessions never share GHC's runtime linker.
 - Known open items, each with the fix proposed, are in `issues.md`.
 - The trace, splice and Core passes are checked against GHC 9.10.3 by tests that
   run it. Open items of the explanation phase are listed in

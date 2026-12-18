@@ -14,13 +14,19 @@ What follows from that:
 
 - Analyse only code you would be willing to build. For anything else, run
   hinsight in a container or a user account that has nothing to lose.
+- The code runs in GHC's external interpreter (`ghc-iserv`), a separate process,
+  not in your program. A splice that crashes, or fills memory, or loops, harms
+  that process and not yours. It still has your user's rights: it can write
+  files and start processes.
 - A call can be given a time limit with `withinSeconds` (`HInsight.Limit`). A
-  splice that waits or computes in Haskell is stopped at the limit and the call
-  gives `TimedOut`; this was checked with a splice that never returns, and the
-  next analysis in the same process worked. It does not stop code stuck in a
-  foreign call, and GHC may be left part-way through loading. Without
-  `withinSeconds` a splice that never returns never returns. For a guarantee,
-  run the analysis in a process you can stop.
+  call that runs past it gives `TimedOut` and its interpreter process is stopped.
+  This was checked with a splice that waits for ever and with one that loops
+  without allocating, with and without the threaded runtime, and the next
+  analysis in the same process worked. Without `withinSeconds` a splice that
+  never returns never returns.
+- To restrict the interpreter, pass a wrapper with the flag `-pgmi` in the
+  environment's flags (tutorial 5). It is used for every splice. hinsight does
+  not supply a sandbox.
 - hinsight never writes to the files it analyses. A refactoring is returned as
   a plan; the caller decides whether to write it.
 

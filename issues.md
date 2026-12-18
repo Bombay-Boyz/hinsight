@@ -10,56 +10,9 @@ record.
 
 | ID | Severity | Item |
 |---|---|---|
-| I-02 | High | Analysing a file runs its code; the time limit exists, the worker process does not |
 | I-03 | Medium | Every module is public (the facade itself is now complete) |
 | I-04 | Medium | CI measures coverage but sets no threshold (the report job is added, not yet run) |
-| I-05 | Medium | The musl recipe is unproven on the full build (the workflow is added, not yet run) |
 | I-06 | Low | A position-less GHC error refuses the change; kept on purpose, now documented |
-
----
-
-## I-02 (High): Analysing a file runs its code, and no analysis can be bounded or cancelled
-
-**Evidence.**
-
-1. A file whose splice is `runIO (writeFile "/tmp/hinsight-ran-this" ...)` was
-   analysed with the demo's default mode. The report was "nothing to report", and
-   `/tmp/hinsight-ran-this` existed with the splice's text in it.
-2. A file whose splice is `runIO (forever (threadDelay 1000000))` was analysed
-   with a 20 second limit from outside. It never returned; the outside limit
-   ended it, and the demo's last words were `GHC threw while analysing Hang.hs:
-   signal: 15`.
-3. No handle takes a time limit, and none can be cancelled from inside.
-
-**Why it matters.** To typecheck Template Haskell GHC must run it. An editor
-opens files from many places. Without a documented trust boundary a user cannot
-know that opening a file can run code, and without a bound one file can hold an
-analysis, and a thread, forever. The standard asks for explicit resource bounds
-and for adversarial input at a trust boundary (2.4); the bound exists for
-recursion and not for time.
-
-**Proposed fix.**
-
-1. Document the boundary (done in this change: `SECURITY.md`, README, tutorial
-   5).
-2. Run each analysis that can run user code in a **worker process** (the helper
-   `docs/decisions.md` item 23 deferred; the protocol is a request and a reply of
-   the existing plain data types, which have `Show` and `Eq` instances already).
-   The parent can then give the worker a time limit, stop it, run it as a
-   restricted user or in a container, and survive its crash. A worker would also let analyses run in parallel again.
-3. Interim, smaller: `withinSeconds` (`HInsight.Limit`) wraps each call of a
-   handle in `System.Timeout.timeout` and reports `TimedOut`. Done in this
-   change. It does not stop a splice stuck in a foreign call, and killing GHC
-   mid-load may leave the process unusable, so the documentation says so beside
-   it.
-
-**Status.** Step 3 is done and checked on real GHC: a splice that never returns
-is stopped at the limit and the next analysis in the same process succeeds, with
-and without the threaded runtime. Step 1 is done. Step 2, the worker, is not;
-that is what remains of this issue.
-
-**Done when.** The time-limit case is met (`SpliceGhcSpec`). The issue closes when
-the splice runs in a worker the parent can stop, restrict and survive.
 
 ---
 
@@ -75,14 +28,28 @@ refactor is a breaking change for anyone who imported one. The standard says a
 public signature changes only behind a version bump and never as the side effect
 of a refactor (0.11, 2.13).
 
-**Proposed fix.** Move everything but the facade to an internal sub-library
-(`visibility: private`) that the test suite also depends on, and add the exported
-names to a checked-in list that CI compares, so a change to the public surface
-shows in a diff. Not done here: the test suite imports about thirty internal
-modules, and its files could not be compiled where this change was made, so the
-move would have gone out unchecked.
+**Evidence, continued.** "No program needs any other module" was too strong. The
+sibling packages `hinsight-tadka` and `hinsight-cabal` import about twenty-five
+of the modules (`Analysis`, `Hole`, `Flow`, `Context`, `Splice`, `Chain`, `Core`,
+`Environment`, `Source`, `Error` and others), because they build on the result
+types. The facade exports the handles and the main values, not every result
+type.
 
-**Done when.** The exposed module list is under ten and the API listing is
+**Proposed fix.** Two libraries in `hinsight.cabal`: a private one
+(`visibility: private`) with every module, and the public one with the facade
+(moved to its own folder) and a `reexported-modules` list naming exactly the
+modules the sibling packages and callers need. The test suite depends on the
+private library as well. The list becomes the public surface, in one place, and
+CI compares the exported names with a checked-in listing so a change to it shows
+in a diff.
+
+**Not done here, and why.** It restructures three cabal files and the way
+Haddock, the source distribution and weeder see the package, and none of that can
+run where this change was made (no cabal). A mistake in one line would break the
+build of all three packages. It is a change to make with one CI run in hand, as
+its own patch.
+
+**Done when.** The public modules are the facade and the listed re-exports, and the API listing is
 checked in CI.
 
 ---
@@ -115,36 +82,6 @@ uploads the HTML report. It has not run either. No threshold is set, because
 none can be chosen before there is a baseline.
 
 **Done when.** Both jobs pass, and a threshold is set from the first report.
-
----
-
-## I-05 (Medium): The musl recipe is measured only on a test program
-
-**Evidence.** The manual workflow `musl-spike.yml` runs `scripts/spike-link.sh`,
-which links a 30-line program against the `ghc` library. Result: dynamic builds
-run splices; a fully static build cannot (`docs/decisions.md`, item 23); linking
-GMP's archive with the shared GMP hidden and `-optl-Wl,--export-dynamic` needs no
-`libgmp` at run time and still runs a splice. The full library and demo were not
-built that way.
-
-**Why it matters.** The size cost (148 MB against 121 MB) and any symbol clash
-only show on the real program, and a recipe nobody has run on it is a guess.
-
-**Proposed fix.** A manual workflow `musl-build.yml` that, on Alpine, installs
-`gmp-dev`, hides `libgmp.so`, builds `hinsight-demo` and `hinsight-tadka-demo`
-with the flags, runs them on the splice and Core fixtures, checks `ldd` shows no
-`libgmp`, and uploads the binaries and their sizes.
-
-**Status.** `musl-build.yml` and `scripts/musl-build.sh` are written to that
-description: they build `hinsight-demo` and `hinsight-tadka-demo` with the
-recipe, then check that `ldd` lists no `libgmp`, that each demo analyses a file,
-and that `hinsight-demo` runs the splices of `Use.hs` and makes Core. They print
-the size of each binary and fail if a check fails. They have not been run: the
-recipe's dependencies (the Alpine packages, `cabal` from ghcup, the Hackage
-packages) can only be tried on the runner.
-
-**Done when.** The workflow is green and its sizes are in `docs/decisions.md`,
-item 23.
 
 ---
 
@@ -184,7 +121,9 @@ from that evidence, not from a guess.
 
 | Item | What was wrong | Fix |
 |---|---|---|
-| I-01 | Two sessions loading compiled code at once (`splicesFor` twice, found with six concurrent calls) stopped the whole process with the runtime linker's "duplicate definition" error, which cannot be caught. | `HInsight.Ghc.Gate` runs one GHC session at a time in the process; every session starts through it. Six, twelve and twenty-four concurrent calls, splices among them, finish. Test added to `SpliceGhcSpec`. Decision 24. |
+| I-02 | Analysing a file ran its splices inside the caller's process: one could write files, crash it, or never return, and nothing could stop it. | Splices run in GHC's external interpreter (`ghc-iserv`), a process of its own, in every pass (decision 24). A time limit, `withinSeconds`, stops a call and its interpreter, also for a splice that loops without allocating. `-pgmi` names a wrapper to restrict the interpreter. Checked on real GHC; tests `SpliceGhcSpec`, `GhcEnvironmentSpec`. The splice still runs as the same user. |
+| I-05 | The musl recipe was measured only on a test program. | `musl-build.yml` built both demos on Alpine: 153.9 MB and 176.3 MB, no libgmp needed, splices and Core work (decision 23). Run again after decision 24. |
+| I-01 | Two sessions loading compiled code at once (`splicesFor` twice, found with six concurrent calls) stopped the whole process with the runtime linker's "duplicate definition" error, which cannot be caught. | A process-wide lock first fixed it, and was replaced by the external interpreter of I-02: two sessions no longer share a linker, so none waits for another. Thirty concurrent mixed sessions finish. Test in `SpliceGhcSpec`. Decision 24. |
 | I-07 | The Tadka README's library example was three lines of comments. | It quotes the core of `hinsight-tadka/app/Main.hs`, which CI builds, and says what the two functions return. |
 | Facade | `HInsight` called itself the public API but lacked `ghcInsight`, `ghcDeep`, `ghcRefactor`, `TypeText`, `DomainError` and the environment types. | Added, with `renderAnalysis` and `renderHoleReport`. The examples and the command-line program now import only `HInsight` (and the toolchain finder). |
 | Use counts | The count included variables GHC adds itself. Shown on `test/fixtures/uses/UsesDo.hs`: the fit `>>=` was "used 1" in a file that never writes it, because the `do` block adds one. | Counted from the renamed program, where only written names carry a source place. `>>=` is now 0; the counts of the existing fixtures (3, 0 and 2) are unchanged; constructors, record selectors and operators are covered by `UsesMisc.hs`. Decision 16 updated. |

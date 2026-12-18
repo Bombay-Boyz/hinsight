@@ -80,34 +80,44 @@ be drawn as annotated source, read aloud by a screen reader or emitted as JSON
 Each analysis starts a fresh GHC session, so a call is correct and not fast. Two
 things follow.
 
-**Threads.** Any call can be made from any thread. GHC's runtime linker is shared
-by the whole process, and two sessions that load compiled code at once (a
-`splicesFor`, or `coreOf` with STG) once stopped a test program with
+**Threads.** Any call can be made from any thread, and calls run in parallel.
+GHC runs a Template Haskell splice in an interpreter, and by default that is
+inside your process, where all sessions share one runtime linker: two sessions
+loading the same module at once stopped a test program with
 
 ```
 GHC runtime linker: fatal error: I found a duplicate definition for symbol
    Lib_zdtrModule_closure
 ```
 
-That is not an exception a caller can catch, so the library runs one GHC session
-at a time in the process: a call started while another runs waits for it. Six,
-twelve and twenty-four calls at once, splices among them, now finish and give
-what the same calls give one after another (`test/HInsight/SpliceGhcSpec.hs`).
-The cost is that analyses do not run in parallel; use separate processes if you
-need that. A long splice holds the lock, so every other call waits behind it.
+which a caller cannot catch. hinsight therefore has GHC run splices in its
+external interpreter, a process of its own (`ghc-iserv`) that each session starts
+and stops. Thirty calls at once, with splices, Core with STG, chains and plain
+analyses among them, finish with no failure (`test/HInsight/SpliceGhcSpec.hs` runs
+four splice analyses at once). This needs `ghc-iserv` in the `bin` folder beside
+GHC's library folder, which GHC's own installers provide.
 
 **Trust and time.** Typechecking runs Template Haskell. A file can run code when
-it is analysed, and a splice may never return. Give the handle a limit and a call that runs past it
-gives `TimedOut` instead of holding the lock for ever:
+it is analysed. That code runs in the interpreter process, as the same user as
+your program, and a splice may never return. Give the handle a limit and a call
+that runs past it gives `TimedOut`, and its interpreter process is stopped:
 
 ```haskell
 let insight = withinSeconds 30 (ghcInsight dir)
 ```
 
-The limit counts from the call, so time spent waiting behind another session
-counts. It ends a splice that waits or computes in Haskell; it cannot end code
-stuck in a foreign call. See `SECURITY.md`. For a guarantee, run the analysis in
-a process you can stop.
+A splice that loops without allocating is stopped too (`Spin.hs` in the splice
+fixtures). The limit counts from the call.
+
+To restrict what a splice may do, give GHC a wrapper for the interpreter with the
+flag `-pgmi<path>` in the environment's flags (`ghcInsightIn`). GHC adds the
+interpreter's flavour to that name (`-dyn`, `-prof`), so the wrapper needs a copy
+under each name; each runs the real `ghc-iserv<flavour>` with the arguments it
+was given, after setting up whatever restriction you want (a memory limit with
+`ulimit`, a sandbox such as `bwrap` or `nsjail`, a container). A test runs
+splices through such a wrapper and checks that it was used
+(`GhcEnvironmentSpec`). hinsight does not choose a sandbox for you: which one
+exists depends on the system.
 
 ## What is stable
 

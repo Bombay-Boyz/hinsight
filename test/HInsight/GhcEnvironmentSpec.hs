@@ -7,6 +7,7 @@
 -- "HInsight.GhcSessionSpec" and are reported as pending when none is found.
 module HInsight.GhcEnvironmentSpec (spec) where
 
+import Control.Monad (forM_)
 import Data.Text (Text)
 import Data.Text qualified as T
 import HInsight
@@ -17,7 +18,17 @@ import HInsight.Environment
   )
 import HInsight.Support (ok)
 import HInsight.Toolchain (findGhcLibDir)
-import System.Directory (canonicalizePath)
+import System.Directory
+  ( canonicalizePath,
+    createDirectoryIfMissing,
+    doesFileExist,
+    getPermissions,
+    getTemporaryDirectory,
+    removePathForcibly,
+    setOwnerExecutable,
+    setPermissions,
+  )
+import System.FilePath (takeDirectory, (</>))
 import Test.Hspec
 
 -- | An environment rooted at this folder, with these flags.
@@ -51,6 +62,28 @@ spec = describe "ghcInsightIn" $ do
 
 environmentSpec :: FilePath -> Spec
 environmentSpec libDir = do
+  it "runs the splices of a file in the program a -pgmi flag names" $ do
+    let flavours = ["", "-dyn", "-prof"]
+        real = takeDirectory libDir </> "bin" </> "ghc-iserv"
+    present <- or <$> mapM (doesFileExist . (real <>)) flavours
+    if not present
+      then pendingWith "this GHC has no ghc-iserv beside its library folder"
+      else do
+        folder <- (</> "hinsight-wrapper-test") <$> getTemporaryDirectory
+        removePathForcibly folder
+        createDirectoryIfMissing True folder
+        let wrapper = folder </> "wrapper"
+            logged = folder </> "ran.log"
+        -- GHC adds the flavour of the interpreter (-dyn, -prof) to the name
+        -- that -pgmi gives, so there is one wrapper for each.
+        forM_ flavours $ \flavour -> do
+          writeFile (wrapper <> flavour) ("#!/bin/sh\necho ran >> '" <> logged <> "'\nexec '" <> real <> flavour <> "' \"$@\"\n")
+          permissions <- getPermissions (wrapper <> flavour)
+          setPermissions (wrapper <> flavour) (setOwnerExecutable True permissions)
+        env <- environmentIn "test/fixtures/splices" ["-i.", T.pack ("-pgmi" <> wrapper)]
+        _ <- analyseIn libDir env "test/fixtures/splices/Use.hs" >>= succeeded
+        doesFileExist logged `shouldReturn` True
+        removePathForcibly folder
   it "applies a default extension of the project" $ do
     let file = "test/fixtures/env/ext/NeedsExt.hs"
     without <- environmentIn "test/fixtures/env/ext" ["-i."] >>= \env -> analyseIn libDir env file >>= succeeded

@@ -4,20 +4,21 @@
 --
 -- Analysing a file that uses Template Haskell runs the file's code, and that
 -- code may never return. 'withinSeconds' gives a handle a limit: a call that
--- has not finished by then gives 'TimedOut' and stops.
+-- has not finished by then gives 'TimedOut'. The splices run in GHC's external
+-- interpreter, a process of its own, which is stopped with the call; a splice
+-- that waits, or loops without allocating, is stopped alike.
 --
--- The limit counts from the call, so time spent waiting for another session
--- (see "HInsight.Ghc.Gate") counts. It ends a splice that waits or computes
--- in Haskell. It cannot end code stuck in a foreign call, and GHC may be left
--- part-way through loading, so after a 'TimedOut' a caller that needs to be
--- sure runs the next analysis in a new process.
+-- The limit counts from the call. It cannot make GHC itself faster: it bounds
+-- how long the caller waits, and the session's thread is told to stop in the
+-- background.
 module HInsight.Limit
   ( Limited (..),
   )
 where
 
-import Control.Exception (evaluate)
-import Data.Maybe (fromMaybe)
+import Control.Concurrent (forkIO, killThread)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Exception (SomeException, evaluate, throwIO, try)
 import HInsight.Analysis (Insight (..))
 import HInsight.Deep (Deep (..))
 import HInsight.Error (InsightError (..), SessionError (..))
@@ -49,8 +50,18 @@ instance Limited Refactor where
         changeType = \file ident ty rest -> bound secs (changeType h file ident ty rest)
       }
 
+-- | The call runs in a thread of its own, so that the limit holds even if GHC
+-- catches the exception that would stop it: when the limit passes the caller
+-- is answered at once, and the thread is told to stop in the background.
 bound :: Int -> IO (Either InsightError a) -> IO (Either InsightError a)
 bound secs act = do
   let seconds = max 1 secs
-  finished <- timeout (seconds * 1000000) (act >>= evaluate)
-  pure (fromMaybe (Left (SessionFailure (TimedOut seconds))) finished)
+  box <- newEmptyMVar
+  worker <- forkIO (try (act >>= evaluate) >>= putMVar box)
+  finished <- timeout (seconds * 1000000) (takeMVar box)
+  case finished of
+    Just (Right result) -> pure result
+    Just (Left failure) -> throwIO (failure :: SomeException)
+    Nothing -> do
+      _ <- forkIO (killThread worker)
+      pure (Left (SessionFailure (TimedOut seconds)))

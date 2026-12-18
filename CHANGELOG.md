@@ -8,9 +8,12 @@ signature raises the second.
 
 ### Changed
 
-- Every GHC session in a process now runs one at a time (`HInsight.Ghc.Gate`).
-  Concurrent calls wait their turn instead of risking a stop of the process by
-  GHC's runtime linker. Calls from several threads no longer run in parallel.
+- Template Haskell splices, and anything else GHC runs while compiling, now run
+  in GHC's external interpreter (`ghc-iserv`), a process of its own. A splice
+  that crashes or loops no longer harms the calling program, two sessions no
+  longer share GHC's runtime linker (so concurrent calls are safe and run in
+  parallel), and the interpreter can be restricted with `-pgmi`. `ghc-iserv`
+  must be in the `bin` folder beside GHC's library folder.
 - `HInsight` re-exports `ghcInsight`, `ghcInsightIn`, `ghcDeep`, `ghcDeepIn`,
   `ghcRefactor`, `TypeText`, `DomainError`, the environment types,
   `renderAnalysis` and `renderHoleReport`; the examples and the command-line

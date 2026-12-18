@@ -84,7 +84,6 @@ library
     HInsight.Ghc.Convert
     HInsight.Ghc.Environment
     HInsight.Ghc.Flow
-    HInsight.Ghc.Gate
     HInsight.Ghc.Graph
     HInsight.Ghc.HoleCapture
     HInsight.Ghc.Holes

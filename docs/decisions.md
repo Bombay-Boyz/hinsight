@@ -322,32 +322,51 @@ static program cannot. Linking GMP's archive and exporting the program's symbols
 (`-optl-Wl,--export-dynamic`), with the shared GMP hidden from the linker, gives
 a dynamically linked build that needs only the system's musl and still runs a
 splice (about 148 MB). Without the export a splice fails to find GMP's symbols.
-This was measured on the test program. `musl-build.yml` (run by hand) builds the real demos that way and checks them; its sizes belong here once it has run.
+This was measured on the test program, and then on the real demos by
+`musl-build.yml` (Alpine 3.20, GHC 9.10.3, musl): `hinsight-demo` 153,936,312
+bytes and `hinsight-tadka-demo` 176,296,248 bytes, each needing only the musl
+loader (`ldd` lists no libgmp), each analysing a file, and `hinsight-demo`
+running the splices of a file and making Core. That run was made before item 24
+moved splices into GHC's external interpreter; the workflow has to be run again
+to say whether the same recipe, and the same sizes, hold with it.
 
-Decision: a build that must run Template Haskell stays dynamically linked. The
-helper-process design (protocol, server and client packages), which would let a
-static program run splices elsewhere, is not built; GHC's own external
-interpreter is the first thing to try if a static binary is wanted.
+Decision: a build that must run Template Haskell stays dynamically linked. Item
+24 moves splices into GHC's own external interpreter, which is the first thing
+to try if a static binary is wanted; that combination is not built.
 
-## 24. One GHC session at a time, behind one lock
+## 24. Splices run in GHC's external interpreter
 
-GHC's runtime linker holds a table for the whole process. Two sessions that load
-the same module's object code at once (a splice, or Core with STG) collide, and
-the linker ends the process; the failure cannot be caught. Six concurrent calls,
-two of them `splicesFor` on the same file, showed it.
+To typecheck Template Haskell GHC must run the splice. By default it runs it in
+its own process's interpreter, with one runtime linker for the whole process.
+That has three costs, each seen on real GHC: two sessions loading the same
+module at once end the process with a linker error that cannot be caught (six
+concurrent calls, two of them `splicesFor` on one file); a splice can write files
+(`runIO (writeFile ...)`) and nothing stands between it and the caller; and a
+splice that never returns holds the calling thread, and killing the call does
+not stop it.
 
-Every session therefore runs through `exclusively` in `HInsight.Ghc.Gate`, a
-lock held for the length of a session and released on any exit. This is global
-state, which Standard 1.8 treats as a hazard, and it is the one place
-`unsafePerformIO` is allowed (`.hlint.yaml`). It is justified because what it
-guards is itself process-global: a lock held by a value the caller made would
-not stop two such values from colliding in the linker.
+Every session therefore sets `-fexternal-interpreter`: GHC starts `ghc-iserv`,
+runs the splice there, and stops it when the session ends. Measured on real GHC
+9.10.2 against the in-process build: the output of all 290 runs (every fixture,
+five modes) is the same once GHC's generated names are masked; thirty concurrent
+mixed sessions finish with no failure and no lock; a splice that waits for ever
+and a splice that loops without allocating are each stopped at the limit with
+the process gone, and the next analysis works, with and without the threaded
+runtime; a `-pgmi` wrapper is used for the splices.
 
-The cost is that analyses do not run in parallel, and one long splice holds
-every other call. The way back to parallel work is a worker process for each
-loading pass, with its own linker (`issues.md`, I-02). Differences in the
-output of two runs of the same splice file are GHC's own unique names in the
-text it prints (`spn_a2lY`), not a change in what was found.
+The first version of this item (a process-wide lock, which made sessions wait for
+each other) was replaced: it fixed the crash and nothing else.
+
+What it does not do: the interpreter runs as the same user, so a splice can
+still do what that user can. Restricting it is done by the caller with a wrapper
+named by `-pgmi` (GHC appends the interpreter's flavour, `-dyn` or `-prof`, to the
+name); hinsight does not choose a sandbox. It needs `ghc-iserv` beside GHC's
+library folder; GHC's own installers put it there. If it is missing GHC says so
+when the first splice runs, and the message is shown as GHC gave it.
+
+This is also the way to a static program that runs splices (item 23): the
+interpreter is a separate executable with its own loader. That combination has
+not been built.
 
 ## Checks that run on every push
 

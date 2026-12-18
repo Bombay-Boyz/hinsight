@@ -123,7 +123,6 @@ import HInsight.Ghc.ChangeType (changeFacts)
 import HInsight.Ghc.Convert (convertSpan, convertText, fromDomain, renderGhc, renderGhcType)
 import HInsight.Ghc.Environment (applyEnvironment)
 import HInsight.Ghc.Flow (RawPipeline, collect, pipelines)
-import HInsight.Ghc.Gate (exclusively)
 import HInsight.Ghc.Graph (RawModule, collectGraph, projectGraph)
 import HInsight.Ghc.HoleCapture (CapturedHole, holePlugin)
 import HInsight.Ghc.Holes (holeReports)
@@ -222,15 +221,26 @@ catchSession file act = act `catches` [Handler onGhc, Handler onIo]
     failed :: String -> IO (Either InsightError a)
     failed msg = pure (Left (SessionFailure (GhcThrew file (T.pack msg))))
 
--- | Run one GHC session, alone in this process.
-runExclusive :: LibDir -> Ghc a -> IO a
-runExclusive dir = exclusively . runGhc (Just (libDirPath dir))
+-- | Run one GHC session.
+runSession :: LibDir -> Ghc a -> IO a
+runSession dir = runGhc (Just (libDirPath dir))
+
+-- | The flags with code that GHC runs while compiling (a Template Haskell
+-- splice, or a plugin) run in a process of its own, GHC's @ghc-iserv@, not in
+-- this one. A splice that loops, crashes or allocates without end then harms
+-- only that process, which stops when the call is stopped, and two sessions
+-- no longer share one runtime linker. GHC makes the interpreter at the first
+-- 'setSessionDynFlags', so every pass sets this flag there, together with
+-- whatever flags it applies; a @-pgmi@ in the environment's flags (a wrapper
+-- that restricts the interpreter) is then used.
+external :: DynFlags -> DynFlags
+external = (`gopt_set` Opt_ExternalInterpreter)
 
 runOnce :: LibDir -> Placement -> SourceFile -> IO (Either InsightError Analysis)
 runOnce dir placement file = do
   sink <- newIORef []
   logged <- newIORef []
-  outcome <- runExclusive dir (typecheck placement sink logged path)
+  outcome <- runSession dir (typecheck placement sink logged path)
   captured <- readIORef sink
   evaluate (assemble path (summaryOf placement) outcome captured)
   where
@@ -275,7 +285,7 @@ configure placement logged = do
   applied <- case placement of
     FromHeader -> pure (Right initial)
     FromEnvironment env -> applyEnvironment env initial
-  traverse (\flags -> void (setSessionDynFlags flags {backend = noBackend, ghcLink = NoLink})) applied
+  traverse (\flags -> void (setSessionDynFlags (external flags) {backend = noBackend, ghcLink = NoLink})) applied
 
 -- | Keep the text of every error GHC logs; drop everything else.
 recordErrors :: IORef [Text] -> LogAction -> LogAction
@@ -339,7 +349,7 @@ loadProject placement sink logged path = do
 setImportPath :: FilePath -> Ghc ()
 setImportPath root = do
   flags <- getSessionDynFlags
-  setSessionDynFlags flags {importPaths = [root]}
+  setSessionDynFlags (external flags) {importPaths = [root]}
 
 -- | The summary of the file being analysed, matched by its real path so that
 -- spelling differences do not matter.
@@ -410,7 +420,7 @@ deferredPipelines :: IORef [CapturedHole] -> FilePath -> Ghc [RawPipeline]
 deferredPipelines sink path = do
   seen <- liftIO (readIORef sink)
   flags <- getSessionDynFlags
-  setSessionDynFlags (foldl' gopt_set flags [Opt_DeferTypeErrors, Opt_DeferTypedHoles, Opt_DeferOutOfScopeVariables])
+  setSessionDynFlags (external (foldl' gopt_set flags [Opt_DeferTypeErrors, Opt_DeferTypedHoles, Opt_DeferOutOfScopeVariables]))
   found <- handleSourceError (const (pure Nothing)) $ do
     graph <- depanal [] False
     located <- targetSummary path (mgModSummaries graph)
@@ -458,7 +468,7 @@ ghcExtractFacts dir file selection = do
     Just why -> pure (Left (SessionFailure why))
     Nothing -> catchSession (sourceFilePath file) $ do
       logged <- newIORef []
-      result <- runExclusive dir (factsPass FromHeader logged file selection)
+      result <- runSession dir (factsPass FromHeader logged file selection)
       evaluate result
 
 factsPass :: Placement -> IORef [Text] -> SourceFile -> Span -> Ghc (Either InsightError ExtractFacts)
@@ -509,11 +519,11 @@ ghcMoveFacts dir from to name = do
         Right (fromText, toText) -> do
           source <- catchSession fromPath $ do
             logged <- newIORef []
-            result <- runExclusive dir (moveSourcePass name logged from fromText)
+            result <- runSession dir (moveSourcePass name logged from fromText)
             evaluate result
           target <- catchSession toPath $ do
             logged <- newIORef []
-            result <- runExclusive dir (moveTargetPass name logged to toText)
+            result <- runSession dir (moveTargetPass name logged to toText)
             evaluate result
           pure (source >>= \s -> target >>= moveFacts from to name s)
   where
@@ -575,7 +585,7 @@ ghcMoveCheck :: Bool -> LibDir -> SourceFile -> [SourceFile] -> Map SourceFile T
 ghcMoveCheck deferring dir anchor others texts = catchSession (sourceFilePath anchor) $ do
   logged <- newIORef []
   moves <- newIORef []
-  result <- runExclusive dir (movePass deferring logged moves anchor others texts)
+  result <- runSession dir (movePass deferring logged moves anchor others texts)
   evaluate result
 
 data LoggedKind = LoggedError | LoggedUnused
@@ -611,7 +621,7 @@ movePass deferring logged moves anchor others texts = do
     Right () -> do
       pushLogHookM (recordMoves deferring moves)
       flags <- getSessionDynFlags
-      void (setSessionDynFlags (deferErrors deferring (gopt_set (wopt_set flags Opt_WarnUnusedImports) Opt_KeepGoing)))
+      void (setSessionDynFlags (external (deferErrors deferring (gopt_set (wopt_set flags Opt_WarnUnusedImports) Opt_KeepGoing))))
       rootAtAnchor path
       now <- liftIO getCurrentTime
       traverse (moveTarget now texts) watched >>= setTargets
@@ -695,7 +705,7 @@ ghcChangeType dir file name wanted others = do
   case loaded of
     Left failure -> pure (Left failure)
     Right text -> do
-      found <- catchSession path (evaluate =<< runExclusive dir parsedFacts)
+      found <- catchSession path (evaluate =<< runSession dir parsedFacts)
       case found of
         Left failure -> pure (Left failure)
         Right facts -> verifyChangeType checker text facts wanted
@@ -746,7 +756,7 @@ ghcExtractFunction dir file selection name = do
 ghcCheck :: LibDir -> SourceFile -> Text -> IO (Either InsightError Checked)
 ghcCheck dir file contents = catchSession (sourceFilePath file) $ do
   logged <- newIORef []
-  result <- runExclusive dir (checkPass FromHeader logged file contents)
+  result <- runSession dir (checkPass FromHeader logged file contents)
   evaluate result
 
 checkPass :: Placement -> IORef [Text] -> SourceFile -> Text -> Ghc (Either InsightError Checked)
@@ -804,7 +814,7 @@ core dir placement request file = do
     Just why -> pure (Left (SessionFailure why))
     Nothing -> catchSession path $ withSystemTempDirectory "hinsight-core" $ \folder -> do
       logged <- newIORef []
-      result <- runExclusive dir (corePass placement request folder logged path)
+      result <- runSession dir (corePass placement request folder logged path)
       evaluate result
   where
     path :: FilePath
@@ -922,7 +932,7 @@ missedWarning path raw = do
 useNativeBackend :: Ghc ()
 useNativeBackend = do
   flags <- getSessionDynFlags
-  void (setSessionDynFlags flags {backend = platformDefaultBackend (targetPlatform flags)})
+  void (setSessionDynFlags (external flags) {backend = platformDefaultBackend (targetPlatform flags)})
 
 -- | Run a second pass over a file and read what it logged.
 deep ::
@@ -941,7 +951,7 @@ deep dir placement limit scoping flags wanted finish file = do
     Just why -> pure (Left (SessionFailure why))
     Nothing -> catchSession path $ do
       logged <- newIORef []
-      result <- runExclusive dir (deepPass placement limit scoping flags wanted logged path)
+      result <- runSession dir (deepPass placement limit scoping flags wanted logged path)
       evaluate (result >>= finish)
   where
     path :: FilePath
