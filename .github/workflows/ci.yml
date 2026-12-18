@@ -163,14 +163,20 @@ jobs:
       - name: Test with coverage
         run: cabal test hinsight-test --enable-coverage --builddir=dist-coverage --test-show-details=direct
 
+      # The summary is a convenience; the HTML report below is the record. The
+      # .tix file names modules as "<unit>/<Module>", so hpc needs the folder
+      # that holds the units' mix folders, and each of them as well.
       - name: Summary of what the tests cover
         run: |
           tix=$(find dist-coverage -name 'hinsight-test.tix' | head -n 1)
-          mix=$(find dist-coverage -type d -path '*hpc/vanilla/mix/hinsight-0.1.0.0' | head -n 1)
+          mixroot=$(find dist-coverage -type d -path '*hpc/vanilla/mix' | head -n 1)
+          dirs="--hpcdir=$mixroot"
+          for d in "$mixroot"/*/; do dirs="$dirs --hpcdir=${d%/}"; done
           {
-            echo '## Coverage of the library by the test suite'
+            echo '## Coverage by the test suite'
             echo '```'
-            hpc report "$tix" --hpcdir="$mix" --srcdir=. --per-module
+            # shellcheck disable=SC2086
+            hpc report "$tix" $dirs --srcdir=. --per-module || echo "hpc could not make the summary; see the HTML report"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
