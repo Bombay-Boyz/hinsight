@@ -326,9 +326,10 @@ This was measured on the test program, and then on the real demos by
 `musl-build.yml` (Alpine 3.20, GHC 9.10.3, musl): `hinsight-demo` 153,936,312
 bytes and `hinsight-tadka-demo` 176,296,248 bytes, each needing only the musl
 loader (`ldd` lists no libgmp), each analysing a file, and `hinsight-demo`
-running the splices of a file and making Core. That run was made before item 24
-moved splices into GHC's external interpreter; the workflow has to be run again
-to say whether the same recipe, and the same sizes, hold with it.
+running the splices of a file and making Core. The workflow was run again after
+item 24 moved splices into GHC's external interpreter, with the same result on
+every check: `hinsight-demo` 153,931,048 bytes, `hinsight-tadka-demo`
+176,286,880 bytes, no libgmp, splices run, Core made.
 
 Decision: a build that must run Template Haskell stays dynamically linked. Item
 24 moves splices into GHC's own external interpreter, which is the first thing
