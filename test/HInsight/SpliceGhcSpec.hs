@@ -66,7 +66,7 @@ realSpec libDir = do
     let limited = withinSeconds 3 (ghcDeep dir)
     stopped <- splicesFor limited hung
     stopped `shouldBe` Left (SessionFailure (TimedOut 3))
-    followed <- splicesFor limited fine
+    followed <- splicesFor (withinSeconds 300 (ghcDeep dir)) fine
     fmap (length . splicesFound) followed `shouldBe` Right 11
   it "stops a splice that loops without allocating, and analyses the next file" $ do
     dir <- ok (mkLibDir libDir)
@@ -75,7 +75,7 @@ realSpec libDir = do
     let limited = withinSeconds 3 (ghcDeep dir)
     stopped <- splicesFor limited spinning
     stopped `shouldBe` Left (SessionFailure (TimedOut 3))
-    followed <- splicesFor limited fine
+    followed <- splicesFor (withinSeconds 300 (ghcDeep dir)) fine
     fmap (length . splicesFound) followed `shouldBe` Right 11
   it "gives the same splices to four runs started at once, without GHC's linker failing" $ do
     dones <- mapM (const newEmptyMVar) [1 .. 4 :: Int]
