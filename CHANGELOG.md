@@ -32,11 +32,21 @@ signature raises the second.
 - The package description, the README status and decision 23 describe what the
   library does and what was measured on musl.
 
+### Removed from the public API
+
+- The 13 GHC-facing modules `HInsight.Ghc.Bindings`, `ChangeType`, `Convert`,
+  `Environment`, `Flow`, `Graph`, `HoleCapture`, `Holes`, `Messages`, `Move`,
+  `Refactor`, `Trace` and `Uses` are no longer exposed. `HInsight.Ghc.Session`
+  stays. The exposed modules are listed in `docs/api-modules.txt` and checked in
+  CI.
+
 ### Added
 
 - A manual workflow, `musl-build.yml`, that builds the demos on Alpine with the
   GMP recipe and checks them (`scripts/musl-build.sh`).
-- A CI job that runs the tests with coverage and publishes the report.
+- A CI job that runs the tests with coverage, publishes the report and fails
+  when the library's expressions used fall below the floor in
+  `docs/coverage-floor.txt`.
 - `withinSeconds` (`HInsight.Limit`): a time limit on every call of an
   `Insight`, `Deep` or `Refactor` handle, and `TimedOut` in `SessionError`.
 - A CI job that builds the Haddock documentation, runs `cabal check` and builds

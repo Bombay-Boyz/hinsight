@@ -221,7 +221,7 @@ finding it that the demo, the tests and the examples share.
 | `HInsight.Report` | plain-text reports of an analysis |
 | `HInsight.Cli` | argument handling for the demo program |
 | `HInsight.Error` | every failure, in one place |
-| `HInsight.Ghc.*` | the GHC-facing edge: session, message and hole conversion |
+| `HInsight.Ghc.Session` | runs GHC and collects what it reports; the rest of `HInsight.Ghc.*` (message, hole and type conversion) is hidden, not part of the API |
 | `HInsight.Toolchain` | finds GHC 9.10.3's library directory (public sub-library `hinsight-toolchain`) |
 | `examples/` | the programs of the tutorials, built with everything else |
 

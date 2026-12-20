@@ -174,8 +174,8 @@ jobs:
           key: ${{ runner.os }}-coverage-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('hinsight.cabal', 'cabal.project') }}
           restore-keys: ${{ runner.os }}-coverage-ghc-${{ env.GHC_VERSION }}-
 
-      # A report, not a threshold: the first run sets the baseline that a
-      # threshold can later be chosen from.
+      # The report below fails the job when the library's expressions used fall
+      # under docs/coverage-floor.txt.
       - name: Test with coverage
         run: cabal test hinsight-test --enable-coverage --builddir=dist-coverage --test-show-details=direct
 
@@ -193,18 +193,30 @@ jobs:
             for d in "$mixroot"/*/; do dirs="$dirs --hpcdir=${d%/}"; done
           done
           # shellcheck disable=SC2086
-          if report=$(hpc report "$tix" $dirs --srcdir=. --per-module 2>&1); then
-            text="$report"
-          else
-            text="hpc could not make the summary; see the HTML report. $report"
-          fi
-          printf '%s\n' "$text"
+          report=$(hpc report "$tix" $dirs --srcdir=. --per-module 2>&1) || {
+            printf '%s\n' "$report"
+            echo "hpc could not make the summary; see the HTML report"
+            exit 1
+          }
+          printf '%s\n' "$report"
+          # The floor counts the library's own modules; the test suite's own
+          # modules would only raise the figure.
+          read -r used total <<EOF
+          $(printf '%s\n' "$report" | awk '/^-----<module /{lib = ($0 !~ /-test\//)} lib && /expressions used \(/ {match($0,/\(([0-9]+)\/([0-9]+)\)/); split(substr($0,RSTART+1,RLENGTH-2),p,"/"); u+=p[1]; t+=p[2]} END{printf "%d %d\n",u,t}')
+          EOF
+          floor=$(cat docs/coverage-floor.txt)
           {
             echo '## Coverage by the test suite'
+            echo "Library expressions used: $used of $total; floor $floor%."
             echo '```'
-            printf '%s\n' "$text"
+            printf '%s\n' "$report"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "library expressions used: $used of $total (floor $floor%)"
+          if [ "$total" -eq 0 ] || [ $((used * 100)) -lt $((floor * total)) ]; then
+            echo "coverage is below the floor in docs/coverage-floor.txt"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -222,3 +234,11 @@ jobs:
           if grep -rIl --ignore-case --exclude-dir=.git --exclude-dir=dist-newstyle "ras[i]ka" .; then
             echo "this package must not mention the application that uses it"; exit 1
           fi
+
+  api:
+    name: public modules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The exposed modules are the ones listed in docs/api-modules.txt
+        run: sh scripts/check-api.sh

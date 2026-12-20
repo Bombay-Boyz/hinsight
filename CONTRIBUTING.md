@@ -27,6 +27,8 @@ These run on every push; run them first and nothing surprises you:
 | lint (the standard's bans are errors) | `hlint src test bench app examples toolchain hinsight-tadka hinsight-cabal` |
 | format (fixtures excluded: their line numbers are asserted) | `ormolu --mode check $(find src test bench app examples toolchain hinsight-tadka hinsight-cabal -name '*.hs' -not -path 'test/fixtures/*')` |
 | dead code | `sh scripts/check.sh dead` |
+| public modules (a new module goes under `other-modules` unless it is meant to be API; then `sh scripts/check-api.sh --write`) | `sh scripts/check-api.sh` |
+| coverage floor (the library's expressions used by the tests; see `docs/coverage-floor.txt`) | the `coverage` job in CI |
 | benchmark | `cabal bench hinsight-bench` |
 
 Tool versions are pinned in `.github/workflows/ci.yml`.

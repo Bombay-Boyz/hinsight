@@ -8,119 +8,15 @@ on the library would suffer, not about how hard the fix is.
 "Fixed in this change" items are listed at the end so the reasoning stays on
 record.
 
-| ID | Severity | Item |
-|---|---|---|
-| I-03 | Medium | Every module is public (the facade itself is now complete) |
-| I-04 | Medium | CI measures coverage but sets no threshold (the report job is added, not yet run) |
-| I-06 | Low | A position-less GHC error refuses the change; kept on purpose, now documented |
-
----
-
-## I-03 (Medium): Every module is public
-
-**Evidence.** `hinsight.cabal` exposes all 45 modules, including
-`HInsight.Trace.Clean`, `HInsight.Ghc.Convert` and `HInsight.Ghc.Bindings`. The
-facade `HInsight` is complete (see "Fixed in this change"), so no program needs
-any other module.
-
-**Why it matters.** Anything exposed is API under the PVP, so an internal
-refactor is a breaking change for anyone who imported one. The standard says a
-public signature changes only behind a version bump and never as the side effect
-of a refactor (0.11, 2.13).
-
-**Evidence, continued.** "No program needs any other module" was too strong. The
-sibling packages `hinsight-tadka` and `hinsight-cabal` import about twenty-five
-of the modules (`Analysis`, `Hole`, `Flow`, `Context`, `Splice`, `Chain`, `Core`,
-`Environment`, `Source`, `Error` and others), because they build on the result
-types. The facade exports the handles and the main values, not every result
-type.
-
-**Proposed fix.** Two libraries in `hinsight.cabal`: a private one
-(`visibility: private`) with every module, and the public one with the facade
-(moved to its own folder) and a `reexported-modules` list naming exactly the
-modules the sibling packages and callers need. The test suite depends on the
-private library as well. The list becomes the public surface, in one place, and
-CI compares the exported names with a checked-in listing so a change to it shows
-in a diff.
-
-**Not done here, and why.** It restructures three cabal files and the way
-Haddock, the source distribution and weeder see the package, and none of that can
-run where this change was made (no cabal). A mistake in one line would break the
-build of all three packages. It is a change to make with one CI run in hand, as
-its own patch.
-
-**Done when.** The public modules are the facade and the listed re-exports, and the API listing is
-checked in CI.
-
----
-
-## I-04 (Medium): CI does not check the documentation build, the package metadata, the source distribution or coverage
-
-**Evidence.** `.github/workflows/ci.yml` builds, tests, benchmarks, runs weeder,
-HLint and Ormolu. It does not run `cabal haddock`, `cabal check`, or build and
-test from `cabal sdist`, and it measures no coverage. Hackage-facing metadata
-(homepage, bug reports, source repository, the documents shipped) was missing
-until this change.
-
-**Why it matters.** Haddock comments are the API documentation; a malformed one
-is found only by a reader. A source distribution that lacks a file the tests
-read fails only for the person who downloads it. "Tested" is a claim the
-standard wants a mechanical check behind (2.8), and nothing measures how much of
-the code the tests reach.
-
-**Proposed fix.** Add jobs: `cabal haddock all`; `cabal check` in each package;
-`cabal sdist`, unpack and build and test from the tarball; and a `hpc` coverage
-run that publishes the report as an artifact (report first, add a threshold once
-the baseline is known).
-
-**Status.** The first three are now the `package` job in `ci.yml`. They could not
-be run where they were written, so the first run may be red for a reason that is
-a real finding (a file missing from the tarball, a metadata warning); fix what it
-reports. The fourth is now the `coverage` job: it runs the test suite with
-`--enable-coverage`, writes the per-module summary to the run's summary page and
-uploads the HTML report. It has not run either. No threshold is set, because
-none can be chosen before there is a baseline.
-
-**Done when.** Both jobs pass, and a threshold is set from the first report.
-
----
-
-## I-06 (Low): A GHC error with no source position is attributed to the file being changed
-
-**Evidence.** By reading, not by a failing test: `diagnosedMove` in
-`src/HInsight/Ghc/Session.hs` gives a diagnostic with no source span the changed
-file as its file and no position. `deferredVerdict` in
-`src/HInsight/Refactor/Verify.hs` refuses a change when any error belongs to the
-changed file. So a position-less error that really belongs to another file
-(a package or link-level message) refuses the change instead of becoming a note.
-No test exercises it.
-
-**Why it matters.** The documented rule is that an error in the changed file
-refuses the change and an error elsewhere is a note. This case breaks the rule
-in the cautious direction, and it says so only in a code comment, not in the
-documentation.
-
-**Proposed fix.** Give `Diagnostic` a third state for "GHC gave no place", and
-treat it as a note unless GHC reports no error in the changed file and still
-rejects the result. Add a fixture that produces such an error in a watched file.
-
-**Decision.** Kept. `VerifiedPlan` means GHC accepted the result. A message GHC
-gives with no place cannot be shown to be about another file, so letting it pass
-as a note would let a rejected change through; refusing is the direction that
-cannot do harm. The tests state the behaviour (`ChangeTypeSpec`: a position-less
-error against the changed file refuses). The rule is now in `docs/decisions.md`,
-item 21. If a real case turns up of a position-less error that blocks a good
-change, GHC's own text for it will say what it is, and the rule can be narrowed
-from that evidence, not from a guess.
-
-**Done when.** Nothing further is planned; reopen it on such a case.
-
----
+No item is open. Each one found has been fixed or decided; they are listed below with what was done.
 
 ## Fixed in this change
 
 | Item | What was wrong | Fix |
 |---|---|---|
+| I-04 | CI measured coverage and set no threshold, and the summary step could not read the test suite's coverage data. | The summary reads every component's data. The library's own modules had 90.66% of expressions used (8818 of 9726) in the first run that gave numbers. `docs/coverage-floor.txt` holds the floor, 88, and the coverage job fails below it, so a drop shows. Raise the floor when coverage rises; never lower it to make a run pass. The weakest library modules then were `Limit` (43%: only the `Deep` handle is limited in the tests), `Config`, `Ghc.Trace` and `Ghc.Messages`. |
+| I-03 | Every one of 45 modules was public, so an internal refactor was a breaking change for anyone who had imported one. | The 13 GHC-facing modules (`HInsight.Ghc.*` except `Session`) are `other-modules`. No other package, test, example or benchmark imports them (checked by reading every import). The 32 exposed modules are the facade, the result types the sibling packages build on, and the refactoring gate. They are listed in `docs/api-modules.txt`, and CI (`scripts/check-api.sh`) fails when the list in `hinsight.cabal` differs from it or a module under `src` is named in neither list. A split into a private and a public library was not used: it would leave the re-exported types without Haddock documentation. Decision 25. |
+| I-06 | A GHC error with no source position was attributed to the file being changed, so it refuses the change. | Kept on purpose: `VerifiedPlan` means GHC accepted the result, and a message with no place cannot be shown to be about another file. Refusing is the direction that cannot do harm. Stated in decision 21 and tested (`ChangeTypeSpec`). Narrow the rule only on a real case, from GHC's own text for it. |
 | I-02 | Analysing a file ran its splices inside the caller's process: one could write files, crash it, or never return, and nothing could stop it. | Splices run in GHC's external interpreter (`ghc-iserv`), a process of its own, in every pass (decision 24). A time limit, `withinSeconds`, stops a call and its interpreter, also for a splice that loops without allocating. `-pgmi` names a wrapper to restrict the interpreter. Checked on real GHC; tests `SpliceGhcSpec`, `GhcEnvironmentSpec`. The splice still runs as the same user. |
 | I-05 | The musl recipe was measured only on a test program. | `musl-build.yml` built both demos on Alpine: 153.9 MB and 176.3 MB, no libgmp needed, splices and Core work (decision 23). Run again after decision 24 with the same result (153.9 MB and 176.3 MB). |
 | I-01 | Two sessions loading compiled code at once (`splicesFor` twice, found with six concurrent calls) stopped the whole process with the runtime linker's "duplicate definition" error, which cannot be caught. | A process-wide lock first fixed it, and was replaced by the external interpreter of I-02: two sessions no longer share a linker, so none waits for another. Thirty concurrent mixed sessions finish. Test in `SpliceGhcSpec`. Decision 24. |

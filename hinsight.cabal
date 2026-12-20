@@ -79,20 +79,7 @@ library
     HInsight.Error
     HInsight.Explanation
     HInsight.Flow
-    HInsight.Ghc.Bindings
-    HInsight.Ghc.ChangeType
-    HInsight.Ghc.Convert
-    HInsight.Ghc.Environment
-    HInsight.Ghc.Flow
-    HInsight.Ghc.Graph
-    HInsight.Ghc.HoleCapture
-    HInsight.Ghc.Holes
-    HInsight.Ghc.Messages
-    HInsight.Ghc.Move
-    HInsight.Ghc.Refactor
     HInsight.Ghc.Session
-    HInsight.Ghc.Trace
-    HInsight.Ghc.Uses
     HInsight.Graph
     HInsight.Edit
     HInsight.Hole
@@ -112,6 +99,20 @@ library
     HInsight.Trace
     HInsight.Trace.Clean
     HInsight.TypeText
+  other-modules:
+    HInsight.Ghc.Bindings
+    HInsight.Ghc.ChangeType
+    HInsight.Ghc.Convert
+    HInsight.Ghc.Environment
+    HInsight.Ghc.Flow
+    HInsight.Ghc.Graph
+    HInsight.Ghc.HoleCapture
+    HInsight.Ghc.Holes
+    HInsight.Ghc.Messages
+    HInsight.Ghc.Move
+    HInsight.Ghc.Refactor
+    HInsight.Ghc.Trace
+    HInsight.Ghc.Uses
 
 -- The one place that finds the GHC 9.10.3 library directory. Public so that
 -- other packages built on hinsight (and its own demo, tests and benchmark)

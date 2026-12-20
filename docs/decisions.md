@@ -369,10 +369,34 @@ This is also the way to a static program that runs splices (item 23): the
 interpreter is a separate executable with its own loader. That combination has
 not been built.
 
+## 25. The GHC-facing modules are not part of the API
+
+`HInsight` is the facade, but two sibling packages (`hinsight-tadka`,
+`hinsight-cabal`) build on the result types, so the library cannot be facade-only:
+the modules that define `Analysis`, `Hole`, `Source`, `Error` and the rest are
+public because their values are what callers receive. What no caller needs is
+the layer that reads GHC's data and converts it: `HInsight.Ghc.*` except
+`Session`, 13 modules. Those change whenever GHC's API does, so they are listed
+under `other-modules`. Every import in the sibling packages, tests, examples,
+benchmark and demo was read to confirm none of them uses a hidden module.
+
+Considered and not done: a private library with every module and a public one
+with the facade and `reexported-modules`. It hides more, but Haddock documents
+only the modules a library owns, so the re-exported types would appear in the
+documentation without their descriptions. Hiding more later is a change to the
+list in `hinsight.cabal` and `docs/api-modules.txt`.
+
+The exposed list is the public surface. `scripts/check-api.sh` (CI job
+`public modules`) fails if it differs from `docs/api-modules.txt` or if a module
+under `src` is named in neither list, so a change to the API is a visible diff.
+Before 1.0 a change to an exposed module's exported signature raises the second
+version number (`CHANGELOG.md`).
+
 ## Checks that run on every push
 
 Build with `-Werror`, tests (including those that run a real GHC 9.10.3),
 HLint with the standard's bans as errors, Ormolu 0.9.0.0 in check mode, a
-no-mention-of-the-application check, and weeder. Tool versions are
+no-mention-of-the-application check, a check of the public modules
+against `docs/api-modules.txt`, and weeder. Tool versions are
 pinned in the workflow's `env` block. Dependabot proposes updates to the
 actions weekly.
