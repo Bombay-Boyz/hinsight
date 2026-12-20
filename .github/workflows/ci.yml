@@ -180,19 +180,29 @@ jobs:
         run: cabal test hinsight-test --enable-coverage --builddir=dist-coverage --test-show-details=direct
 
       # The summary is a convenience; the HTML report below is the record. The
-      # .tix file names modules as "<unit>/<Module>", so hpc needs the folder
-      # that holds the units' mix folders, and each of them as well.
+      # .tix file names modules as "<unit>/<Module>", so hpc needs the folders
+      # that hold the units' mix folders. Every component writes its own
+      # (the library under build/, the test suite under t/), so all of them are
+      # passed. The summary goes to the job's log and to its summary page.
       - name: Summary of what the tests cover
         run: |
           tix=$(find dist-coverage -name 'hinsight-test.tix' | head -n 1)
-          mixroot=$(find dist-coverage -type d -path '*hpc/vanilla/mix' | head -n 1)
-          dirs="--hpcdir=$mixroot"
-          for d in "$mixroot"/*/; do dirs="$dirs --hpcdir=${d%/}"; done
+          dirs=""
+          for mixroot in $(find dist-coverage -type d -path '*hpc/vanilla/mix'); do
+            dirs="$dirs --hpcdir=$mixroot"
+            for d in "$mixroot"/*/; do dirs="$dirs --hpcdir=${d%/}"; done
+          done
+          # shellcheck disable=SC2086
+          if report=$(hpc report "$tix" $dirs --srcdir=. --per-module 2>&1); then
+            text="$report"
+          else
+            text="hpc could not make the summary; see the HTML report. $report"
+          fi
+          printf '%s\n' "$text"
           {
             echo '## Coverage by the test suite'
             echo '```'
-            # shellcheck disable=SC2086
-            hpc report "$tix" $dirs --srcdir=. --per-module || echo "hpc could not make the summary; see the HTML report"
+            printf '%s\n' "$text"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
