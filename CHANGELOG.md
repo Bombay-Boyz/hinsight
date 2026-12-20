@@ -51,6 +51,10 @@ signature raises the second.
   `Insight`, `Deep` or `Refactor` handle, and `TimedOut` in `SessionError`.
 - A CI job that builds the Haddock documentation, runs `cabal check` and builds
   and tests the source distribution.
+- Tests of `withinSeconds` on all three handles (`LimitSpec`): each call of an
+  `Insight`, `Deep` and `Refactor` is answered in time, stopped at the limit
+  (at least one second) and told to stop, and an exception of the call reaches
+  the caller.
 - Tutorials (`docs/tutorial`) and the programs they use (`examples/`), built
   with everything else.
 - `issues.md`: the open engineering items, each with evidence and the fix

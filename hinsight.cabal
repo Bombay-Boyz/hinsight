@@ -231,6 +231,7 @@ test-suite hinsight-test
     HInsight.HoleSpec
     HInsight.IdentifierSpec
     HInsight.InstanceSpec
+    HInsight.LimitSpec
     HInsight.ProjectSpec
     HInsight.ChangeTypeGhcSpec
     HInsight.ChangeTypeSpec

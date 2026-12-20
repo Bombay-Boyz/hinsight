@@ -21,6 +21,7 @@ import HInsight.GraphSpec qualified
 import HInsight.HoleSpec qualified
 import HInsight.IdentifierSpec qualified
 import HInsight.InstanceSpec qualified
+import HInsight.LimitSpec qualified
 import HInsight.MoveGhcSpec qualified
 import HInsight.MovePropSpec qualified
 import HInsight.MoveSpec qualified
@@ -64,6 +65,7 @@ main = hspec $ do
   HInsight.MoveSpec.spec
   HInsight.VerifySpec.spec
   HInsight.ErrorSpec.spec
+  HInsight.LimitSpec.spec
   HInsight.ReportSpec.spec
   HInsight.CliSpec.spec
   HInsight.GhcSessionSpec.spec
