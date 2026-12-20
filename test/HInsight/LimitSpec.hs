@@ -3,6 +3,7 @@ module HInsight.LimitSpec (spec) where
 import Control.Concurrent (forkIO, threadDelay)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (IOException, finally, throwIO, try)
+import Control.Monad (void)
 import HInsight.Analysis (Insight (..))
 import HInsight.Chain (ChainView (..))
 import HInsight.Core (Optimisation (..), coreOnly)
@@ -28,7 +29,7 @@ stopped = Left . SessionFailure . TimedOut
 
 -- | The shape of the answer, whatever the value in it.
 shape :: Either InsightError a -> Either InsightError ()
-shape = fmap (const ())
+shape = void
 
 -- | A call that finishes at once with 'answer'.
 prompt :: IO (Either InsightError a)
@@ -46,7 +47,7 @@ together actions = do
   mapM takeMVar boxes
 
 deepOf :: (forall a. IO (Either InsightError a)) -> Deep IO
-deepOf act = Deep {chainsFor = \_ _ -> act, splicesFor = \_ -> act, coreOf = \_ _ -> act}
+deepOf act = Deep {chainsFor = \_ _ -> act, splicesFor = const act, coreOf = \_ _ -> act}
 
 refactorOf :: (forall a. IO (Either InsightError a)) -> Refactor IO
 refactorOf act =
