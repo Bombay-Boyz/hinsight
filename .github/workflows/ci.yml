@@ -38,7 +38,7 @@ jobs:
             .hie
             hinsight-tadka/.hie
             hinsight-cabal/.hie
-          key: ${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('hinsight.cabal', 'hinsight-tadka/hinsight-tadka.cabal', 'hinsight-cabal/hinsight-cabal.cabal', 'cabal.project', 'cabal.project.freeze') }}
+          key: ${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('hinsight.cabal', 'hinsight-tadka/hinsight-tadka.cabal', 'hinsight-cabal/hinsight-cabal.cabal', 'stress/hinsight-stress.cabal', 'cabal.project', 'cabal.project.freeze') }}
           restore-keys: ${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-
 
       - name: Build with warnings as errors
@@ -242,3 +242,74 @@ jobs:
       - uses: actions/checkout@v4
       - name: The exposed modules are the ones listed in docs/api-modules.txt
         run: sh scripts/check-api.sh
+
+  # The stress project (stress/) runs hinsight over extreme inputs, as one
+  # project and as several, many files at once, and draws the findings with
+  # Tadka. The header runs must agree with the expectations files. Drawing
+  # with Tadka and running in cabal's environment have not run on a hosted
+  # runner before this job existed, so they report without failing the build.
+  stress:
+    name: stress and outliers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: latest
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cabal/store
+            dist-newstyle
+          key: ${{ runner.os }}-stress-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('hinsight.cabal', 'hinsight-tadka/hinsight-tadka.cabal', 'hinsight-cabal/hinsight-cabal.cabal', 'stress/hinsight-stress.cabal', 'cabal.project', 'cabal.project.freeze') }}
+          restore-keys: ${{ runner.os }}-stress-ghc-${{ env.GHC_VERSION }}-
+
+      - name: Build the driver
+        run: cabal build hinsight-stress:exe:hinsight-stress
+
+      - name: Generate a single project, a fleet of packages and extreme single files
+        run: |
+          exe=$(cabal list-bin hinsight-stress:exe:hinsight-stress)
+          "$exe" generate --out "$RUNNER_TEMP/gen/single" --packages 1 --layers 8 --width 8
+          "$exe" generate --out "$RUNNER_TEMP/gen/multi" --packages 4 --layers 6 --width 6
+          "$exe" outliers --out "$RUNNER_TEMP/gen/outliers"
+
+      - name: Single project
+        run: |
+          exe=$(cabal list-bin hinsight-stress:exe:hinsight-stress)
+          "$exe" run --project "$RUNNER_TEMP/gen/single/pkg0" --jobs 4
+
+      - name: Multi project
+        run: |
+          exe=$(cabal list-bin hinsight-stress:exe:hinsight-stress)
+          "$exe" run --project "$RUNNER_TEMP/gen/multi" --jobs 4
+
+      - name: Everything at once, twice over, every outlier in every mode
+        run: |
+          exe=$(cabal list-bin hinsight-stress:exe:hinsight-stress)
+          "$exe" run --project stress/corpus/outliers --project "$RUNNER_TEMP/gen/outliers" \
+            --project "$RUNNER_TEMP/gen/single/pkg0" --project "$RUNNER_TEMP/gen/multi" \
+            --jobs 4 --repeat 2 --limit 120
+
+      - name: Draw the findings with Tadka
+        continue-on-error: true
+        run: |
+          exe=$(cabal list-bin hinsight-stress:exe:hinsight-stress)
+          "$exe" run --project stress/corpus/outliers --project "$RUNNER_TEMP/gen/single/pkg0" \
+            --jobs 4 --limit 120 --render narratable > "$RUNNER_TEMP/tadka.txt"
+
+      - name: Run in the environment cabal reports
+        continue-on-error: true
+        run: |
+          exe=$(cabal list-bin hinsight-stress:exe:hinsight-stress)
+          "$exe" run --env cabal --project "$RUNNER_TEMP/gen/multi" --jobs 2 --limit 300
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-tadka-output
+          path: ${{ runner.temp }}/tadka.txt
+          if-no-files-found: ignore

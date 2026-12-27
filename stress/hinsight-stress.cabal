@@ -1,0 +1,85 @@
+cabal-version:      3.0
+name:               hinsight-stress
+version:            0.1.0.0
+synopsis:           Stress and outlier harness for hinsight
+description:
+  Runs hinsight over a large corpus of extreme inputs, as one project, as
+  several, concurrently, and draws what it finds with Tadka.
+license:            MIT
+license-file:       LICENSE
+author:             Bombay-Boyz
+maintainer:         Bombay-Boyz <https://github.com/Bombay-Boyz>
+category:           Development
+build-type:         Simple
+tested-with:        GHC ==9.10.3
+extra-doc-files:    README.md
+
+flag werror
+  description: Treat warnings as errors (development and CI)
+  default:     False
+  manual:      True
+
+common warnings
+  default-language:   GHC2021
+  default-extensions:
+    DerivingStrategies
+    LambdaCase
+    OverloadedStrings
+  ghc-options:
+    -Wall -Wcompat -Wincomplete-uni-patterns -Wincomplete-record-updates
+    -Wmissing-export-lists -Wunused-imports -Wunused-top-binds
+    -Wunused-local-binds -Wunused-matches -Wredundant-constraints
+    -Wpartial-fields -Widentities
+  if flag(werror)
+    ghc-options: -Werror
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  build-depends:
+    , base           >=4.20 && <5
+    , bytestring     >=0.11 && <0.13
+    , containers     >=0.7  && <0.8
+    , directory      >=1.3  && <1.4
+    , filepath       >=1.4  && <1.6
+    , hinsight       >=0.1  && <0.2
+    , hinsight-cabal >=0.1  && <0.2
+    , hinsight-tadka >=0.1  && <0.2
+    , tadka          >=2.0  && <2.1
+    , text           >=2.1  && <2.2
+  exposed-modules:
+    Stress.Generate
+    Stress.Manifest
+    Stress.Pool
+    Stress.Render
+    Stress.Run
+    Stress.Summary
+
+executable hinsight-stress
+  import:           warnings
+  hs-source-dirs:   app
+  main-is:          Main.hs
+  ghc-options:      -threaded -rtsopts "-with-rtsopts=-N"
+  build-depends:
+    , base
+    , containers
+    , hinsight
+    , hinsight:hinsight-toolchain
+    , hinsight-stress
+    , hinsight-tadka
+    , text
+
+test-suite hinsight-stress-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  ghc-options:      -threaded
+  build-depends:
+    , base
+    , containers
+    , directory
+    , filepath
+    , hinsight-stress
+    , hspec          >=2.10 && <2.12
+    , text

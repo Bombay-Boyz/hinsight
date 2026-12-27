@@ -2,6 +2,7 @@ packages:
   .
   hinsight-tadka
   hinsight-cabal
+  stress
 tests: True
 benchmarks: True
 with-compiler: ghc-9.10.3
@@ -21,3 +22,6 @@ package hinsight-tadka
 package hinsight-cabal
   flags: +werror
   ghc-options: -fwrite-ide-info
+
+package hinsight-stress
+  flags: +werror

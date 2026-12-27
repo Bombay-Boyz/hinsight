@@ -168,6 +168,22 @@ it with `cabal run hinsight-cabal-demo -- src/HInsight/Environment.hs`. See
 `docs/phase-environment.md`, steps 3 and 4, and `docs/decisions.md`, items 13
 and 15.
 
+## Stress it
+
+`stress/` is a third package of this repository, `hinsight-stress`: a large
+project that runs hinsight over extreme inputs (empty, huge, malformed and
+hostile files, splices that loop or hang, import cycles), as a single project or
+a fleet of packages, with every file analysed at once, and draws the findings
+with Tadka.
+
+```sh
+stress/run.sh
+PACKAGES=8 LAYERS=10 WIDTH=12 JOBS=8 REPEAT=3 RENDER=narratable stress/run.sh
+```
+
+`stress/README.md` has the single-project, multi-project, concurrent, cabal and
+Tadka runs, and says what each outlier is.
+
 ## Learn it
 
 The tutorials teach it by doing, each with a program in `examples/` that is
@@ -224,6 +240,7 @@ finding it that the demo, the tests and the examples share.
 | `HInsight.Ghc.Session` | runs GHC and collects what it reports; the rest of `HInsight.Ghc.*` (message, hole and type conversion) is hidden, not part of the API |
 | `HInsight.Toolchain` | finds GHC 9.10.3's library directory (public sub-library `hinsight-toolchain`) |
 | `examples/` | the programs of the tutorials, built with everything else |
+| `stress/` | the stress package: outliers, generated projects, the concurrent driver |
 
 Dependencies point inward: `HInsight.Ghc.*` imports the domain modules, never
 the reverse.

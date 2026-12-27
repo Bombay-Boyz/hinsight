@@ -6,6 +6,16 @@ signature raises the second.
 
 ## Unreleased
 
+### Added
+
+- `stress/`, a package (`hinsight-stress`) that runs hinsight over extreme
+  inputs: 29 hand-written outlier files and 5 outlier projects, 13 generated
+  extreme files, and generated projects of any size, as one package or several.
+  It analyses every file at once under a time limit, repeats runs to catch
+  differing counts, runs a file in all four modes at the same time, checks the
+  counts against `expectations.txt`, and draws the findings with Tadka. CI runs
+  it in the `stress` job; `stress/README.md` says how to run it.
+
 ### Changed
 
 - Template Haskell splices, and anything else GHC runs while compiling, now run

@@ -1,0 +1,156 @@
+# What hinsight is expected to say about each outlier, in each mode.
+# Characterised on GHC 9.10.3; every count is one hinsight reports.
+# path | mode | key=value ...  (only the listed keys are compared)
+
+Ambiguous.hs | analyse | status=ok flows=0 holes=0 instances=2 mismatches=0 modules=1 suggestions=0 unexplained=0
+Ambiguous.hs | chains | status=ok chains=0 missing=2
+Ambiguous.hs | splices | status=ok blocked=0 splices=0
+Ambiguous.hs | core | status=ok blocked=2
+Comments.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=1
+Comments.hs | chains | status=ok chains=0 missing=1
+Comments.hs | splices | status=ok blocked=0 splices=0
+Comments.hs | core | status=ok blocked=1
+Concurrency.hs | analyse | status=ok flows=2 holes=0 instances=0 mismatches=2 modules=1 suggestions=0 unexplained=0
+Concurrency.hs | chains | status=ok chains=2 missing=0
+Concurrency.hs | splices | status=ok blocked=0 splices=0
+Concurrency.hs | core | status=ok blocked=2
+Cpp.hs | analyse | status=ok flows=0 holes=0 instances=1 mismatches=0 modules=1 suggestions=0 unexplained=0
+Cpp.hs | chains | status=ok chains=0 missing=1
+Cpp.hs | splices | status=ok blocked=0 splices=0
+Cpp.hs | core | status=ok blocked=1
+Deriving.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+Deriving.hs | chains | status=ok chains=1 missing=0
+Deriving.hs | splices | status=ok blocked=0 splices=0
+Deriving.hs | core | status=ok blocked=1
+Empty.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=1
+Empty.hs | chains | status=ok chains=0 missing=1
+Empty.hs | splices | status=ok blocked=0 splices=0
+Empty.hs | core | status=ok blocked=1
+Extensions.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=0
+Extensions.hs | chains | status=ok chains=0 missing=0
+Extensions.hs | splices | status=ok blocked=0 splices=0
+Extensions.hs | core | status=ok blocked=0
+Gadt.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+Gadt.hs | chains | status=ok chains=1 missing=0
+Gadt.hs | splices | status=ok blocked=0 splices=0
+Gadt.hs | core | status=ok blocked=1
+Holes.hs | analyse | status=ok flows=0 holes=4 instances=1 mismatches=0 modules=1 suggestions=0 unexplained=0
+Holes.hs | chains | status=ok chains=0 missing=5
+Holes.hs | splices | status=ok blocked=0 splices=0
+Holes.hs | core | status=ok blocked=5
+HolesAndMismatch.hs | analyse | status=ok flows=0 holes=1 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+HolesAndMismatch.hs | chains | status=ok chains=1 missing=1
+HolesAndMismatch.hs | splices | status=ok blocked=0 splices=0
+HolesAndMismatch.hs | core | status=ok blocked=2
+ManyErrors.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=5 modules=1 suggestions=0 unexplained=0
+ManyErrors.hs | chains | status=ok chains=5 missing=0
+ManyErrors.hs | splices | status=ok blocked=0 splices=0
+ManyErrors.hs | core | status=ok blocked=5
+MissingInstance.hs | analyse | status=ok flows=0 holes=0 instances=3 mismatches=0 modules=1 suggestions=0 unexplained=0
+MissingInstance.hs | chains | status=ok chains=0 missing=3
+MissingInstance.hs | splices | status=ok blocked=0 splices=0
+MissingInstance.hs | core | status=ok blocked=3
+NoHeaderMismatch.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+NoHeaderMismatch.hs | chains | status=ok chains=1 missing=0
+NoHeaderMismatch.hs | splices | status=ok blocked=0 splices=0
+NoHeaderMismatch.hs | core | status=ok blocked=1
+OverlapError.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=1
+OverlapError.hs | chains | status=ok chains=0 missing=1
+OverlapError.hs | splices | status=ok blocked=0 splices=0
+OverlapError.hs | core | status=ok blocked=1
+ParseError.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=0 suggestions=0 unexplained=1
+ParseError.hs | chains | status=ok chains=0 missing=1
+ParseError.hs | splices | status=ok blocked=1 splices=0
+ParseError.hs | core | status=ok blocked=1
+RankN.hs | analyse | status=ok flows=0 holes=0 instances=1 mismatches=0 modules=1 suggestions=0 unexplained=0
+RankN.hs | chains | status=ok chains=0 missing=1
+RankN.hs | splices | status=ok blocked=0 splices=0
+RankN.hs | core | status=ok blocked=1
+ReductionDepth.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=1 unexplained=1
+ReductionDepth.hs | chains | status=ok chains=1 missing=0
+ReductionDepth.hs | splices | status=ok blocked=0 splices=0
+ReductionDepth.hs | core | status=ok blocked=1
+RigidMismatch.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=2 modules=1 suggestions=0 unexplained=0
+RigidMismatch.hs | chains | status=ok chains=2 missing=0
+RigidMismatch.hs | splices | status=ok blocked=0 splices=0
+RigidMismatch.hs | core | status=ok blocked=2
+ScopeErrors.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=1 unexplained=1
+ScopeErrors.hs | chains | status=ok chains=0 missing=1
+ScopeErrors.hs | splices | status=ok blocked=0 splices=0
+ScopeErrors.hs | core | status=ok blocked=1
+SpliceFail.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=1
+SpliceFail.hs | chains | status=ok chains=0 missing=1
+SpliceFail.hs | splices | status=ok blocked=0 splices=1
+SpliceFail.hs | core | status=ok blocked=1
+SpliceHang.hs | analyse | limit=8 status=failed:timeout
+SpliceHang.hs | chains | limit=8 status=failed:timeout
+SpliceHang.hs | splices | limit=8 status=failed:timeout
+SpliceHang.hs | core | limit=8 status=failed:timeout
+SpliceIO.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=0
+SpliceIO.hs | chains | status=ok chains=0 missing=0
+SpliceIO.hs | splices | status=ok blocked=0 splices=2
+SpliceIO.hs | core | status=ok blocked=0
+SpliceMismatch.hs | analyse | status=ok flows=0 holes=0 instances=1 mismatches=0 modules=1 suggestions=0 unexplained=0
+SpliceMismatch.hs | chains | status=ok chains=0 missing=1
+SpliceMismatch.hs | splices | status=ok blocked=0 splices=2
+SpliceMismatch.hs | core | status=ok blocked=1
+SpliceSpin.hs | analyse | limit=8 status=failed:timeout
+SpliceSpin.hs | chains | limit=8 status=failed:timeout
+SpliceSpin.hs | splices | limit=8 status=failed:timeout
+SpliceSpin.hs | core | limit=8 status=failed:timeout
+SpliceZoo.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=0
+SpliceZoo.hs | chains | status=ok chains=0 missing=0
+SpliceZoo.hs | splices | status=ok blocked=0 splices=8
+SpliceZoo.hs | core | status=ok blocked=0
+Tabs.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+Tabs.hs | chains | status=ok chains=1 missing=0
+Tabs.hs | splices | status=ok blocked=0 splices=0
+Tabs.hs | core | status=ok blocked=1
+TypeLevel.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+TypeLevel.hs | chains | status=ok chains=1 missing=0
+TypeLevel.hs | splices | status=ok blocked=0 splices=0
+TypeLevel.hs | core | status=ok blocked=1
+Unicode.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+Unicode.hs | chains | status=ok chains=1 missing=0
+Unicode.hs | splices | status=ok blocked=0 splices=0
+Unicode.hs | core | status=ok blocked=1
+UnicodeWide.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+UnicodeWide.hs | chains | status=ok chains=1 missing=0
+UnicodeWide.hs | splices | status=ok blocked=0 splices=0
+UnicodeWide.hs | core | status=ok blocked=1
+projects/broken/Bad.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=1 modules=1 suggestions=0 unexplained=0
+projects/broken/Bad.hs | chains | status=ok chains=1 missing=0
+projects/broken/Bad.hs | splices | status=ok blocked=0 splices=0
+projects/broken/Bad.hs | core | status=ok blocked=1
+projects/broken/Top.hs | analyse | status=failed:dependency-failed
+projects/broken/Top.hs | chains | status=failed:dependency-failed
+projects/broken/Top.hs | splices | status=failed:dependency-failed
+projects/broken/Top.hs | core | status=failed:dependency-failed
+projects/cycle/A.hs | analyse | status=failed:dependency-failed
+projects/cycle/A.hs | chains | status=failed:dependency-failed
+projects/cycle/A.hs | splices | status=failed:dependency-failed
+projects/cycle/A.hs | core | status=failed:dependency-failed
+projects/cycle/B.hs | analyse | status=failed:dependency-failed
+projects/cycle/B.hs | chains | status=failed:dependency-failed
+projects/cycle/B.hs | splices | status=failed:dependency-failed
+projects/cycle/B.hs | core | status=failed:dependency-failed
+projects/missed/MissedDep.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=0
+projects/missed/MissedDep.hs | chains | status=ok chains=0 missing=0
+projects/missed/MissedDep.hs | splices | status=ok blocked=0 splices=0
+projects/missed/MissedDep.hs | core | status=ok blocked=0
+projects/missed/MissedUse.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=2 suggestions=0 unexplained=0
+projects/missed/MissedUse.hs | chains | status=ok chains=0 missing=0
+projects/missed/MissedUse.hs | splices | status=ok blocked=0 splices=0
+projects/missed/MissedUse.hs | core | status=ok blocked=0
+projects/missing/UsesMissing.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=1
+projects/missing/UsesMissing.hs | chains | status=ok chains=0 missing=1
+projects/missing/UsesMissing.hs | splices | status=ok blocked=0 splices=0
+projects/missing/UsesMissing.hs | core | status=ok blocked=1
+projects/splices/Lib.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=1 suggestions=0 unexplained=0
+projects/splices/Lib.hs | chains | status=ok chains=0 missing=0
+projects/splices/Lib.hs | splices | status=ok blocked=0 splices=0
+projects/splices/Lib.hs | core | status=ok blocked=0
+projects/splices/Use.hs | analyse | status=ok flows=0 holes=0 instances=0 mismatches=0 modules=2 suggestions=0 unexplained=0
+projects/splices/Use.hs | chains | status=ok chains=0 missing=0
+projects/splices/Use.hs | splices | status=ok blocked=0 splices=11
+projects/splices/Use.hs | core | status=ok blocked=0
