@@ -18,7 +18,7 @@ signature raises the second.
 
 ### Changed
 
-- `hinsight-tadka` and `hinsight-stress` now depend on `tadka >=3.0 && <3.1` (the freeze file pins 3.0.0.2). Tadka 3 hides its internals and makes `selectRenderer` take a resolved configuration; the package code needed no change and the test support code now passes `pureConfig`.
+- `hinsight-tadka` and `hinsight-stress` now depend on `tadka >=3.0 && <3.1` (the freeze file pins 3.0.0.0). Tadka 3 hides its internals and makes `selectRenderer` take a resolved configuration; the package code needed no change and the test support code now passes `pureConfig`.
 - Template Haskell splices, and anything else GHC runs while compiling, now run
   in GHC's external interpreter (`ghc-iserv`), a process of its own. A splice
   that crashes or loops no longer harms the calling program, two sessions no
