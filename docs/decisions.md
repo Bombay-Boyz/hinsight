@@ -149,7 +149,7 @@ item. Pipeline stages are not yet labelled in the source, because `Stage`
 carries no span; the whole chain is. Add a span to `Stage` when per-stage
 labels are wanted. The tests pin one narratable rendering, so a Tadka release
 that rewords it fails a test instead of changing output unnoticed; the package
-bounds are `tadka >=2.0 && <2.1`.
+bounds are `tadka >=3.0 && <3.1` (moved from 2.0 when Tadka 3 hid its internals and made `selectRenderer` take a resolved configuration; only the test support code changed).
 
 ## 13. Environment capture is delegated to hie-bios, in a separate package
 

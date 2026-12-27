@@ -45,7 +45,7 @@ library
     , hinsight       >=0.1  && <0.2
     , hinsight-cabal >=0.1  && <0.2
     , hinsight-tadka >=0.1  && <0.2
-    , tadka          >=2.0  && <2.1
+    , tadka          >=3.0  && <3.1
     , text           >=2.1  && <2.2
   exposed-modules:
     Stress.Generate

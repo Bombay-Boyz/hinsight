@@ -105,13 +105,13 @@ analysisOf ms hs ps = emptyAnalysis {analysisMismatches = ms, analysisHoles = hs
 
 -- | The narratable rendering of a finding.
 narrate :: Finding -> Text
-narrate f = case Td.selectRenderer (Td.withTarget Td.TNarratable Td.defaultConfig) of
+narrate f = case Td.selectRenderer (Td.pureConfig (Td.withTarget Td.TNarratable Td.defaultConfig)) of
   Td.SomeRenderer r@(Td.Narratable _) -> Td.render r f
   Td.SomeRenderer _ -> ""
 
 -- | Whether the JSON rendering of a finding is a JSON object.
 describeJson :: Finding -> Bool
-describeJson f = case Td.selectRenderer (Td.withTarget Td.TJson Td.defaultConfig) of
+describeJson f = case Td.selectRenderer (Td.pureConfig (Td.withTarget Td.TJson Td.defaultConfig)) of
   Td.SomeRenderer r@(Td.Json _) -> case Td.render r f of
     Aeson.Object _ -> True
     _ -> False

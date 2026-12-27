@@ -95,7 +95,7 @@ spec = describe "findings" $ do
     f <- oneOf src (analysisOf [e] [] [])
     length (Td.contextLabelStates (Td.context f)) `shouldBe` 1
     narrate f `shouldSatisfy` T.isInfixOf "has no type signature"
-  it "reads aloud as Tadka 2.0's narratable renderer words a mismatch" $ do
+  it "reads aloud as Tadka's narratable renderer words a mismatch" $ do
     t <- narrate <$> mismatchFinding
     T.lines t
       `shouldBe` [ "Error, code hinsight::E0001: type mismatch: expected \"String\", found \"Int\".",
@@ -155,7 +155,7 @@ spec = describe "findings" $ do
           length (Td.related f) `shouldBe` 3
           length (Td.contextLabelStates (Td.context f)) `shouldBe` 1
         _ -> expectationFailure ("expected one finding, got " <> show (length fs))
-    it "reads aloud as Tadka 2.0's narratable renderer words a chain" $ do
+    it "reads aloud as Tadka's narratable renderer words a chain" $ do
       (src, chains) <- chainsFor WholeBinding
       fs <- ok (chainFindings src chains)
       map (T.lines . narrate) fs
@@ -194,7 +194,7 @@ spec = describe "findings" $ do
           narrate f `shouldSatisfy` T.isInfixOf "litE (integerL 7)"
           narrate f `shouldSatisfy` T.isInfixOf "as GHC logged it"
         _ -> expectationFailure ("expected one finding, got " <> show (length fs))
-    it "reads aloud as Tadka 2.0's narratable renderer words a splice" $ do
+    it "reads aloud as Tadka's narratable renderer words a splice" $ do
       src <- sourceOf "x = $(litE (integerL 7))\n"
       fs <- ok (spliceFindings src (buildSplices ["Sample.hs:1:5-23: Splicing expression litE (integerL 7) ======> 7"]))
       map (T.lines . narrate) fs

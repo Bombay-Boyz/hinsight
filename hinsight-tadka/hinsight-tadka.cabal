@@ -50,7 +50,7 @@ library
     , base           >=4.20 && <5
     , hinsight       >=0.1  && <0.2
     , prettyprinter  >=1.7  && <1.8
-    , tadka          >=2.0  && <2.1
+    , tadka          >=3.0  && <3.1
     , text           >=2.1  && <2.2
   exposed-modules:
     HInsight.Tadka
